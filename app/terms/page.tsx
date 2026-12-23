@@ -6,6 +6,7 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
   title: 'Terms of Service | Borkin Industries',
   description: 'Read the Borkin Industries terms of service and legal policies for our pet care services.',
+  alternates: { canonical: '/terms' },
 }
 
 export default function TermsPage() {

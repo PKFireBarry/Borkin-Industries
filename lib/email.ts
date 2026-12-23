@@ -25,6 +25,14 @@ interface ContactEmailData {
   message: string
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+}
+
 export async function sendContactEmail(data: ContactEmailData) {
   try {
     const { name, email, subject, message } = data
@@ -33,7 +41,7 @@ export async function sendContactEmail(data: ContactEmailData) {
     const companyEmailOptions = {
       from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
       to: process.env.SMTP_FROM, // Your company email
-      subject: `Contact Form: ${subject}`,
+      subject: `Contact Form: ${subject.replace(/[\r\n]+/g, ' ')}`,
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9fafb; border-radius: 10px;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px; margin-bottom: 20px;">
@@ -43,15 +51,15 @@ export async function sendContactEmail(data: ContactEmailData) {
           <div style="background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
             <div style="margin-bottom: 20px;">
               <h3 style="color: #374151; margin: 0 0 10px 0; font-size: 18px;">Contact Details:</h3>
-              <p style="margin: 5px 0; color: #6b7280;"><strong>Name:</strong> ${name}</p>
-              <p style="margin: 5px 0; color: #6b7280;"><strong>Email:</strong> ${email}</p>
-              <p style="margin: 5px 0; color: #6b7280;"><strong>Subject:</strong> ${subject}</p>
+              <p style="margin: 5px 0; color: #6b7280;"><strong>Name:</strong> ${escapeHtml(name)}</p>
+              <p style="margin: 5px 0; color: #6b7280;"><strong>Email:</strong> ${escapeHtml(email)}</p>
+              <p style="margin: 5px 0; color: #6b7280;"><strong>Subject:</strong> ${escapeHtml(subject)}</p>
             </div>
             
             <div style="margin-top: 20px;">
               <h3 style="color: #374151; margin: 0 0 10px 0; font-size: 18px;">Message:</h3>
               <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; border-left: 4px solid #667eea;">
-                <p style="margin: 0; color: #374151; line-height: 1.6;">${message.replace(/\n/g, '<br>')}</p>
+                <p style="margin: 0; color: #374151; line-height: 1.6;">${escapeHtml(message).replace(/\n/g, '<br>')}</p>
               </div>
             </div>
             
@@ -91,17 +99,12 @@ export async function sendContactEmail(data: ContactEmailData) {
           
           <div style="background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
             <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-              Hi ${name},
+              Hi there,
             </p>
             
             <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
               Thank you for reaching out to Boorkin Industries! We've received your message and will get back to you within 24 hours during business days.
             </p>
-            
-            <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
-              <h3 style="color: #374151; margin: 0 0 10px 0; font-size: 16px;">Your Message:</h3>
-              <p style="margin: 0; color: #6b7280; font-style: italic;">"${subject}"</p>
-            </div>
             
             <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
               In the meantime, feel free to explore our services or call us directly at <strong>352-340-3659</strong> if you have any urgent questions.
@@ -123,11 +126,9 @@ export async function sendContactEmail(data: ContactEmailData) {
         </div>
       `,
       text: `
-        Hi ${name},
+        Hi there,
         
         Thank you for reaching out to Boorkin Industries! We've received your message and will get back to you within 24 hours during business days.
-        
-        Your Message: "${subject}"
         
         In the meantime, feel free to explore our services or call us directly at 352-340-3659 if you have any urgent questions.
         

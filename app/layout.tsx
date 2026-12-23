@@ -6,6 +6,7 @@ import { BanCheck } from '@/components/ban-check'
 import { Toaster } from "@/components/ui/sonner"
 import { PostHogPageView } from '@/components/posthog-pageview'
 import { PostHogIdentify } from '@/components/posthog-identify'
+import { Analytics } from '@vercel/analytics/next'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -41,9 +42,22 @@ const fredoka = Fredoka({
   weight: ['400', '500', '600', '700'],
 })
 
+const siteTitle = 'Borkin Industries - Professional Pet Care Services'
+const siteDescription =
+  'At-home pet care led by a certified vet tech: drop-ins, dog walks, overnight stays, boarding and more. Book with Borkin Industries online.'
+
 export const metadata: Metadata = {
-  title: 'Borkin Industries - Professional Pet Care Services',
-  description: 'Professional at-home pet care services by Borkin Industries',
+  metadataBase: new URL('https://borkinindustries.com'),
+  title: siteTitle,
+  description: siteDescription,
+  openGraph: {
+    type: 'website',
+    siteName: 'Borkin Industries',
+    title: siteTitle,
+    description: siteDescription,
+    images: ['/logo.png'],
+  },
+  twitter: { card: 'summary', title: siteTitle, description: siteDescription, images: ['/logo.png'] },
   icons: {
     icon: '/logo.png',
     shortcut: '/logo.png',
@@ -65,6 +79,7 @@ export default function RootLayout({
           <BanCheck />
           {children}
           <Toaster />
+          <Analytics />
         </body>
       </html>
     </ClerkProvider>

@@ -128,12 +128,14 @@ const EmptyState = () => (
   </section>
 )
 
-export default function ServicesSection() {
-  const [services, setServices] = useState<PlatformService[]>([])
-  const [isLoading, setIsLoading] = useState(true)
+export default function ServicesSection({ initialServices }: { initialServices?: PlatformService[] }) {
+  const [services, setServices] = useState<PlatformService[]>(initialServices ?? [])
+  const [isLoading, setIsLoading] = useState(!initialServices)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (initialServices) return
+
     async function fetchServices() {
       try {
         setIsLoading(true)
@@ -149,7 +151,7 @@ export default function ServicesSection() {
     }
 
     fetchServices()
-  }, [])
+  }, [initialServices])
 
   const animalCareSummary = useMemo(
     () => [

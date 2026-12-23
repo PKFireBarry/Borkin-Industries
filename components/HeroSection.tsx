@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import Image from "next/image"
 import logo from "../photo/logo.png"
-import { SignInButton, SignedIn, SignedOut } from "@clerk/nextjs"
+import { SignUpButton, SignedIn, SignedOut } from "@clerk/nextjs"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
@@ -204,7 +204,7 @@ export default function HeroSection() {
                 className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap"
               >
                 <SignedOut>
-                  <SignInButton mode="modal">
+                  <SignUpButton mode="modal">
                     <Button
                       variant="petPrimary"
                       size="hero"
@@ -213,7 +213,7 @@ export default function HeroSection() {
                     >
                       Get Started
                     </Button>
-                  </SignInButton>
+                  </SignUpButton>
                 </SignedOut>
 
                 <SignedIn>

@@ -35,7 +35,8 @@ function ContactForm() {
     name: '',
     email: '',
     subject: '',
-    message: ''
+    message: '',
+    website: ''
   })
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
@@ -64,7 +65,7 @@ function ContactForm() {
 
       if (response.ok) {
         setIsSubmitted(true)
-        setFormData({ name: '', email: '', subject: '', message: '' })
+        setFormData({ name: '', email: '', subject: '', message: '', website: '' })
         toast.success('Message sent successfully! We\'ll get back to you soon.')
       } else {
         toast.error(result.error || 'Failed to send message. Please try again.')
@@ -109,6 +110,17 @@ function ContactForm() {
       <div className="absolute -inset-2 rounded-[1.6rem] bg-gradient-to-br from-blue-100/40 to-indigo-100/30 opacity-55" />
       <div className="relative rounded-[1.5rem] border border-blue-100/50 bg-white/90 p-6 shadow-[0_24px_60px_-36px_rgba(59,130,246,0.2)] backdrop-blur-xl sm:p-8">
         <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Spam trap: hidden from people, filled in by scripts. */}
+          <input
+            type="text"
+            name="website"
+            value={formData.website}
+            onChange={handleChange}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="absolute -left-[9999px] h-px w-px opacity-0"
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="name" className="block text-sm font-semibold text-slate-700 mb-2">
