@@ -23,12 +23,12 @@ function Tab({ href, label, Icon }: (typeof tabs)[number]) {
   )
 }
 
-/** The bottom bar a phone app has, with booking in the middle. */
+/** The bottom bar a phone app has. Booking opens up once an account is set up. */
 export default function AppTabBar() {
   const book = (
     <>
       <PawPrint className="h-6 w-6" aria-hidden="true" />
-      <span className="text-[10px] font-bold">Book</span>
+      <span className="text-[10px] font-bold">Join</span>
     </>
   )
   return (

@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { AlertTriangle, User, CreditCard, CheckCircle2, ArrowRight } from 'lucide-react'
+import { AlertTriangle, User, CreditCard, CheckCircle2, ArrowRight, PawPrint } from 'lucide-react'
 import Link from 'next/link'
 import type { ProfileValidationError } from '@/lib/validation/profile-completeness'
 
@@ -83,6 +83,19 @@ export function ProfileValidationModal({ isOpen, onClose, error }: ProfileValida
               </div>
             )}
           </div>
+
+          {error.needsPet && (
+            <Link href="/dashboard/pets" onClick={onClose} className="flex items-center gap-3 border border-slate-200 rounded-xl p-4 hover:bg-slate-50 transition-colors">
+              <span className="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center flex-shrink-0">
+                <PawPrint className="w-5 h-5 text-amber-600" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-semibold text-slate-900 text-sm sm:text-base">Add Your Pet</span>
+                <span className="block text-xs sm:text-sm text-slate-600 mt-1">Name, age and what your sitter should know</span>
+              </span>
+              <ArrowRight className="w-5 h-5 flex-shrink-0 text-slate-400" />
+            </Link>
+          )}
 
           {/* Help Text */}
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">

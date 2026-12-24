@@ -7,6 +7,7 @@ import { doc, getDoc } from 'firebase/firestore'
 import type { Contractor } from '@/types/contractor'
 import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
 import { ensureServerSession } from '@/lib/firebase/server-session'
+import { bookingBlocker } from '@/lib/booking/readiness'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
@@ -22,6 +23,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
   if (!caller.isAdmin && !(await ownsCustomer(stripe, caller.userId, customerId))) return forbidden()
+  if (!caller.isAdmin) {
+    const blocker = await bookingBlocker(stripe, caller.userId, customerId, contractorId)
+    if (blocker) return NextResponse.json({ error: blocker }, { status: 409 })
+  }
 
   // Fetch contractor's Stripe account ID
   const contractorRef = doc(db, 'contractors', contractorId)

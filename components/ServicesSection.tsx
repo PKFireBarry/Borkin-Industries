@@ -72,27 +72,27 @@ const SERVICE_ICONS: [RegExp, LucideIcon][] = [
   [/aquatic|fish/i, Fish],
 ]
 
-const bookClasses =
+const startClasses =
   'mt-auto inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white shadow-md transition-transform hover:-translate-y-0.5 active:scale-95'
 
-function BookButton({ tone, name }: { tone: string; name: string }) {
+function StartButton({ tone, name }: { tone: string; name: string }) {
   const label = (
     <>
       <PawPrint className="h-4 w-4" aria-hidden="true" />
-      Book
+      Get started
     </>
   )
   return (
     <>
       <SignedOut>
         <SignUpButton mode="modal">
-          <button type="button" aria-label={`Book ${name}`} className={`${bookClasses} ${tone}`}>
+          <button type="button" aria-label={`Get started with ${name}`} className={`${startClasses} ${tone}`}>
             {label}
           </button>
         </SignUpButton>
       </SignedOut>
       <SignedIn>
-        <Link href="/dashboard" aria-label={`Book ${name}`} className={`${bookClasses} ${tone}`}>
+        <Link href="/dashboard" aria-label={`Get started with ${name}`} className={`${startClasses} ${tone}`}>
           {label}
         </Link>
       </SignedIn>
@@ -301,7 +301,7 @@ export default function ServicesSection({ initialServices }: { initialServices?:
                       </p>
                     )}
                   </div>
-                  <BookButton tone={tone.tile} name={service.name} />
+                  <StartButton tone={tone.tile} name={service.name} />
                 </motion.div>
               )
             })}

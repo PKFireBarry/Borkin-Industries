@@ -5,10 +5,12 @@ export interface ProfileValidationResult {
   missingFields: string[]
   missingProfile: string[]
   missingPayment: boolean
+  missingPet: boolean
 }
 
 export interface ProfileValidationError {
-  type: 'profile' | 'payment' | 'both'
+  type: 'profile' | 'payment' | 'both' | 'pet'
+  needsPet: boolean
   title: string
   description: string
   missingFields: string[]
@@ -36,7 +38,8 @@ export function validateProfileCompleteness(profile: Client | null, hasPaymentMe
       isComplete: false,
       missingFields: REQUIRED_PROFILE_FIELDS.map(f => f.label),
       missingProfile: REQUIRED_PROFILE_FIELDS.map(f => f.label),
-      missingPayment: !hasPaymentMethod
+      missingPayment: !hasPaymentMethod,
+      missingPet: true
     }
   }
 
@@ -50,12 +53,14 @@ export function validateProfileCompleteness(profile: Client | null, hasPaymentMe
   })
 
   const missingPayment = !hasPaymentMethod
+  const missingPet = !profile.pets?.length
 
   return {
-    isComplete: missingProfileFields.length === 0 && !missingPayment,
-    missingFields: [...missingProfileFields, ...(missingPayment ? ['Payment Method'] : [])],
+    isComplete: missingProfileFields.length === 0 && !missingPayment && !missingPet,
+    missingFields: [...missingProfileFields, ...(missingPayment ? ['Payment Method'] : []), ...(missingPet ? ['A pet'] : [])],
     missingProfile: missingProfileFields,
-    missingPayment
+    missingPayment,
+    missingPet
   }
 }
 
@@ -84,8 +89,19 @@ export function createProfileValidationError(validation: ProfileValidationResult
     description = 'Please add a payment method to your account before creating a booking. This is required to process payment when your booking is approved.'
   }
 
+  if (validation.missingPet) {
+    if (!hasProfileIssues && !hasPaymentIssues) {
+      type = 'pet'
+      title = 'Add Your Pet'
+      description = 'Please add at least one pet before creating a booking, so your sitter knows who they are caring for.'
+    } else {
+      description += ' You will also need to add at least one pet.'
+    }
+  }
+
   return {
     type,
+    needsPet: validation.missingPet,
     title,
     description,
     missingFields: validation.missingFields,

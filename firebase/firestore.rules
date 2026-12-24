@@ -56,6 +56,18 @@ service cloud.firestore {
       }
     }
 
+    // A booking can only be made once both sides have finished setting up.
+    function clientSetUp() {
+      let c = get(/databases/$(database)/documents/clients/$(request.auth.uid)).data;
+      return c.get('name', '') != '' && c.get('email', '') != '' && c.get('phone', '') != ''
+        && c.get('address', '') != '' && c.get('city', '') != '' && c.get('state', '') != ''
+        && c.get('postalCode', '') != '' && c.get('avatar', '') != ''
+        && c.get('pets', []).size() > 0;
+    }
+    function sitterApproved(id) {
+      return get(/databases/$(database)/documents/contractors/$(id)).data.application.status == 'approved';
+    }
+
     match /bookings/{bookingId} {
       // Looking up a booking that no longer exists returns "not found".
       allow get: if signedIn() && resource == null;
@@ -64,6 +76,7 @@ service cloud.firestore {
           || resource.data.contractorId == request.auth.uid);
 
       allow create: if isSelf(request.resource.data.clientId)
+        && clientSetUp() && sitterApproved(request.resource.data.contractorId)
         && request.resource.data.status == 'pending'
         && request.resource.data.paymentStatus == 'pending'
         && !request.resource.data.keys().hasAny(['clientCompleted', 'contractorCompleted',

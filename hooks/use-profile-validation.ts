@@ -55,6 +55,7 @@ export function useProfileValidation() {
       // On error, assume profile is incomplete and show modal
       setValidationError({
         type: 'both',
+        needsPet: false,
         title: 'Unable to Verify Profile',
         description: 'We couldn\'t verify your profile information. Please ensure your profile and payment information are up to date.',
         missingFields: ['Profile Information', 'Payment Method'],
