@@ -143,6 +143,19 @@ export async function createOrGetChat(
   const chatDocRef = doc(db, "chats", chatInput.bookingId);
 
   try {
+    const booking = await getBookingById(chatInput.bookingId);
+    if (
+      !booking ||
+      booking.clientId !== chatInput.clientUserId ||
+      booking.contractorId !== chatInput.contractorUserId
+    ) {
+      return {
+        success: false,
+        error: "User is not a participant of this booking.",
+        errorCode: "FORBIDDEN",
+      };
+    }
+
     const chatDocSnap = await getDoc(chatDocRef);
 
     if (chatDocSnap.exists()) {

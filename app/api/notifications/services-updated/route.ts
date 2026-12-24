@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { sendServicesUpdatedNotification } from '@/lib/email/notifications'
-import { getBookingById } from '@/lib/firebase/bookings'
+import { bookingForCaller } from '@/lib/auth/api-guard'
 import { getClientProfile } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
@@ -9,15 +9,9 @@ export async function POST(req: NextRequest) {
   try {
     const { bookingId, previousServices, previousBookingData, statusReverted, previousStatus } = await req.json()
     
-    if (!bookingId) {
-      return NextResponse.json({ error: 'Booking ID is required' }, { status: 400 })
-    }
-
-    // Fetch the booking data
-    const booking = await getBookingById(bookingId)
-    if (!booking) {
-      return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
-    }
+    const access = await bookingForCaller(bookingId, 'client')
+    if ('response' in access) return access.response
+    const booking = access.booking
 
     // Fetch required data for email templates
     const [client, contractor, services] = await Promise.all([

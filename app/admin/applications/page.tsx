@@ -34,6 +34,8 @@ function serializeTimestamps(obj: any): any {
 
 async function approveContractor(id: string) {
   'use server'
+  const user = await currentUser()
+  if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationStatus(id, 'approved')
   
   const applicationsData = await getAllContractorApplications()
@@ -72,6 +74,8 @@ async function approveContractor(id: string) {
 
 async function rejectContractor(id: string) {
   'use server'
+  const user = await currentUser()
+  if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationStatus(id, 'rejected')
   
   const applicationsData = await getAllContractorApplications()
@@ -110,6 +114,8 @@ async function rejectContractor(id: string) {
 
 async function reinstateContractor(id: string) {
   'use server'
+  const user = await currentUser()
+  if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationStatus(id, 'pending')
   
   const applicationsData = await getAllContractorApplications()

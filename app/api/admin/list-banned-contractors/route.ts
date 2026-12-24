@@ -1,8 +1,13 @@
 import { NextResponse } from 'next/server'
 import { collection, getDocs } from 'firebase/firestore'
 import { db } from '../../../../firebase'
+import { forbidden, getCaller, unauthorized } from '@/lib/auth/api-guard'
 
 export async function GET() {
+  const caller = await getCaller()
+  if (!caller) return unauthorized()
+  if (!caller.isAdmin) return forbidden()
+
   const bannedRef = collection(db, 'banned_contractors')
   const snap = await getDocs(bannedRef)
   const banned = snap.docs.map(doc => doc.data())

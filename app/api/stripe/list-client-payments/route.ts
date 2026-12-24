@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { forbidden, getCaller, unauthorized } from '@/lib/auth/api-guard'
+import { ownsCustomer } from '@/lib/auth/stripe-ownership'
 import Stripe from 'stripe'
 import { db } from '@/firebase'
 import { collection, query, where, getDocs } from 'firebase/firestore'
@@ -6,12 +8,19 @@ import { collection, query, where, getDocs } from 'firebase/firestore'
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(req: NextRequest) {
+  const caller = await getCaller()
+  if (!caller) return unauthorized()
+
   const { customerId, clientId } = await req.json()
   if (!customerId || !clientId) {
     return NextResponse.json({ error: 'Missing customerId or clientId' }, { status: 400 })
   }
 
   try {
+    if (!caller.isAdmin && (clientId !== caller.userId || !(await ownsCustomer(stripe, caller.userId, customerId)))) {
+      return forbidden()
+    }
+
     // Fetch recent payment intents for this customer
     const paymentIntents = await stripe.paymentIntents.list({
       customer: customerId,

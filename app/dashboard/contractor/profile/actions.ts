@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch } from "firebase/firestore"; 
 import { db } from "@/firebase";
 import type { ContractorServiceOffering } from "@/types/service";
+import { getCaller } from "@/lib/auth/api-guard";
 
 export interface ActionResponse {
   message?: string | null;
@@ -32,11 +33,18 @@ async function getAllOfferingsForContractor(contractorId: string): Promise<Contr
   } as ContractorServiceOffering));
 }
 
+// Server actions can be called directly, so each one checks who is asking.
+async function canEdit(contractorId: string) {
+  const caller = await getCaller();
+  return !!caller && (caller.isAdmin || caller.userId === contractorId);
+}
+
 export async function addServiceOfferingAction(
   prevState: ActionResponse | null,
   formData: FormData
 ): Promise<ActionResponse> {
   const contractorId = formData.get("contractorId") as string;
+  if (!(await canEdit(contractorId))) return { error: "Not allowed." };
   const serviceId = formData.get("serviceId") as string;
   const priceString = formData.get("price") as string;
   const paymentType = formData.get("paymentType") as 'one_time' | 'daily' || 'daily';
@@ -88,6 +96,7 @@ export async function updateServiceOfferingAction(
   formData: FormData
 ): Promise<ActionResponse> {
   const contractorId = formData.get("contractorId") as string;
+  if (!(await canEdit(contractorId))) return { error: "Not allowed." };
   const serviceId = formData.get("serviceId") as string; 
   const priceString = formData.get("price") as string;
   const paymentType = formData.get("paymentType") as 'one_time' | 'daily' || 'daily';
@@ -135,6 +144,7 @@ export async function deleteServiceOfferingAction(
   formData: FormData
 ): Promise<ActionResponse> {
   const contractorId = formData.get("contractorId") as string;
+  if (!(await canEdit(contractorId))) return { error: "Not allowed." };
   const serviceIdToDelete = formData.get("serviceId") as string;
 
   if (!contractorId || !serviceIdToDelete) {
@@ -162,6 +172,7 @@ export async function addMultipleServiceOfferingsAction(
   formData: FormData
 ): Promise<ActionResponse> {
   const contractorId = formData.get("contractorId") as string;
+  if (!(await canEdit(contractorId))) return { error: "Not allowed." };
   const servicesData = formData.get("servicesData") as string;
 
   if (!contractorId || !servicesData) {

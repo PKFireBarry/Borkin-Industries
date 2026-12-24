@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { bookingForCaller, forbidden } from '@/lib/auth/api-guard'
 import { sendNewMessageNotification } from '@/lib/email/notifications'
 import { getClientProfile } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
@@ -21,17 +22,22 @@ interface MessageNotificationRequest {
 
 export async function POST(request: NextRequest) {
   try {
-    const { 
-      recipientId, 
-      senderId, 
-      message, 
-      isRecipientClient, 
-      isSenderClient 
-    }: MessageNotificationRequest = await request.json()
+    const { message }: MessageNotificationRequest = await request.json()
 
-    if (!recipientId || !senderId || !message) {
+    if (!message) {
       return NextResponse.json({ error: 'Missing required data' }, { status: 400 })
     }
+
+    // A chat's ID is its booking's ID. Sender and recipient come from the
+    // session and the booking, not from the browser.
+    const access = await bookingForCaller(message.chatId, 'either')
+    if ('response' in access) return access.response
+    const { booking, caller } = access
+    const isSenderClient = booking.clientId === caller.userId
+    if (!isSenderClient && booking.contractorId !== caller.userId) return forbidden()
+    const senderId = caller.userId
+    const recipientId = isSenderClient ? booking.contractorId : booking.clientId
+    const isRecipientClient = !isSenderClient
 
     // Fetch recipient and sender profiles
     const [recipient, sender] = await Promise.all([

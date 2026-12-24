@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { forbidden, getCaller, unauthorized } from '@/lib/auth/api-guard'
+import { ownsAccount } from '@/lib/auth/stripe-ownership'
 import Stripe from 'stripe'
 import { db } from '@/firebase'
 import { collection, query, where, getDocs } from 'firebase/firestore'
@@ -6,11 +8,18 @@ import { collection, query, where, getDocs } from 'firebase/firestore'
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(req: NextRequest) {
+  const caller = await getCaller()
+  if (!caller) return unauthorized()
+
   const { stripeAccountId, contractorId } = await req.json()
   if (!stripeAccountId || !contractorId) {
     return NextResponse.json({ error: 'Missing stripeAccountId or contractorId' }, { status: 400 })
   }
   try {
+    if (!caller.isAdmin && (contractorId !== caller.userId || !(await ownsAccount(stripe, caller.userId, stripeAccountId)))) {
+      return forbidden()
+    }
+
     const transfers = await stripe.transfers.list({
       destination: stripeAccountId,
       limit: 20,

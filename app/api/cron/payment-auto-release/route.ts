@@ -1,10 +1,13 @@
 import { doc, updateDoc } from 'firebase/firestore'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/firebase'
+import { sendPaymentFailureNotification } from '@/lib/email/notifications'
 import { getAllBookings } from '@/lib/firebase/bookings'
+import { getClientProfile } from '@/lib/firebase/client'
+import { getContractorProfile } from '@/lib/firebase/contractors'
+import { getAllPlatformServices } from '@/lib/firebase/services'
 import { sendBookingCompletionReminder } from '@/lib/notifications/completion-reminders'
 import { captureBookingPayment } from '@/lib/stripe/capture-booking-payment'
-import { getBaseAppUrl } from '@/lib/utils'
 
 const REMINDER_INTERVAL_MS = 24 * 60 * 60 * 1000
 const AUTO_RELEASE_INTERVAL_MS = 48 * 60 * 60 * 1000
@@ -88,11 +91,14 @@ export async function GET(request: NextRequest) {
         summary.failures.push({ bookingId: booking.id, reason })
 
         try {
-          await fetch(`${getBaseAppUrl()}/api/notifications/payment-failure`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ booking, failureReason: reason }),
-          })
+          const [client, contractor, services] = await Promise.all([
+            getClientProfile(booking.clientId),
+            getContractorProfile(booking.contractorId),
+            getAllPlatformServices(),
+          ])
+          if (client?.email && contractor) {
+            await sendPaymentFailureNotification(booking, client, contractor, services, reason)
+          }
         } catch (notificationError) {
           console.error('Failed to send payment failure notification during auto-release:', notificationError)
         }
