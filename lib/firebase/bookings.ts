@@ -376,7 +376,12 @@ export async function getGigsForContractor(contractorId: string): Promise<Bookin
   const bookingsRef = collection(db, 'bookings')
   const q = query(bookingsRef, where('contractorId', '==', contractorId))
   const snapshot = await getDocs(q)
-  const bookings = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Booking))
+  // The sitter earns the service price. netPayout is only stored once payment is captured,
+  // so until then fill it in, or screens fall back to the owner's total with fees.
+  const bookings = snapshot.docs.map(doc => {
+    const data = { id: doc.id, ...doc.data() } as Booking
+    return { ...data, netPayout: data.netPayout ?? data.baseServiceAmount }
+  })
   
   // Enhance bookings with service names if missing
   try {
