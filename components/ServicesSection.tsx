@@ -94,7 +94,7 @@ const RenderDescription: React.FC<{ description: string }> = ({ description }) =
 }
 
 const LoadingState = () => (
-  <section className="relative w-full overflow-hidden bg-gradient-to-br from-amber-50/50 via-white to-yellow-50/40 py-16 md:py-20 lg:py-24">
+  <section id="services" className="relative w-full overflow-hidden bg-gradient-to-br from-amber-50/50 via-white to-yellow-50/40 py-16 md:py-20 lg:py-24">
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl rounded-[2rem] border border-white/80 bg-white/80 p-8 shadow-[0_24px_60px_-36px_rgba(15,23,42,0.38)] backdrop-blur-xl">
         <div className="flex items-center justify-center gap-3 text-slate-600">
@@ -107,7 +107,7 @@ const LoadingState = () => (
 )
 
 const ErrorState = ({ message }: { message: string }) => (
-  <section className="relative w-full overflow-hidden bg-gradient-to-br from-amber-50/50 via-white to-yellow-50/40 py-16 md:py-20 lg:py-24">
+  <section id="services" className="relative w-full overflow-hidden bg-gradient-to-br from-amber-50/50 via-white to-yellow-50/40 py-16 md:py-20 lg:py-24">
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl rounded-[2rem] border border-red-100 bg-white/85 p-8 text-center shadow-[0_24px_60px_-36px_rgba(15,23,42,0.38)] backdrop-blur-xl">
         <p className="font-semibold text-red-600">Could not load services</p>
@@ -118,7 +118,7 @@ const ErrorState = ({ message }: { message: string }) => (
 )
 
 const EmptyState = () => (
-  <section className="relative w-full overflow-hidden bg-gradient-to-br from-amber-50/50 via-white to-yellow-50/40 py-16 md:py-20 lg:py-24">
+  <section id="services" className="relative w-full overflow-hidden bg-gradient-to-br from-amber-50/50 via-white to-yellow-50/40 py-16 md:py-20 lg:py-24">
     <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-6xl rounded-[2rem] border border-white/80 bg-white/85 p-8 text-center shadow-[0_24px_60px_-36px_rgba(15,23,42,0.38)] backdrop-blur-xl">
         <p className="text-base font-semibold text-slate-700">No services currently available.</p>

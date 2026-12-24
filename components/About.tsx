@@ -75,7 +75,6 @@ function About() {
                 alt="Borkin Industries - What We Stand For"
                 className="h-full w-full object-cover"
                 sizes="(max-width: 1024px) 100vw, 560px"
-                priority
               />
               <div className="absolute inset-0 bg-gradient-to-t from-slate-900/18 via-transparent to-transparent" />
             </div>

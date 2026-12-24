@@ -66,7 +66,6 @@ export default function Footer() {
                     fill
                     className="object-contain p-1"
                     sizes="48px"
-                    priority
                   />
                 </div>
                 <div>

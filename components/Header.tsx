@@ -26,6 +26,7 @@ export default function Header() {
 
   const navItems = [
     { href: "#hero", label: "Home" },
+    { href: "#services", label: "Services" },
     { href: "#about", label: "About" },
     { href: "#contact", label: "Contact" },
   ]
@@ -78,7 +79,7 @@ export default function Header() {
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.95 }}
               >
-                <Button asChild variant="petSoft" className="h-12 rounded-xl px-6 text-base font-semibold text-slate-700">
+                <Button asChild variant="petSoft" className="h-12 rounded-xl px-4 text-base font-semibold text-slate-700 xl:px-6">
                   <Link href={item.href}>{item.label}</Link>
                 </Button>
               </motion.div>

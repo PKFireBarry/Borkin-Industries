@@ -61,10 +61,10 @@ export default async function Home() {
 
         
         <HeroSection />
+        <ServicesSection initialServices={services} />
         <div id='about'><About /></div>
         <TeamSection />
         <WhyChooseUs/>
-        <ServicesSection initialServices={services} />
         <div id="contact"><ContactComponent /></div>
       </main>
       <Footer />

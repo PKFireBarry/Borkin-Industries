@@ -128,7 +128,6 @@ export default function TeamSection() {
                         fill
                         className="object-contain p-2 transition-transform duration-500 group-hover:scale-[1.02]"
                         sizes="(max-width: 1024px) 100vw, 520px"
-                        priority
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/12 via-transparent to-transparent" />
                     </div>

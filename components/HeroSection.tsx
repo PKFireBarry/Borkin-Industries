@@ -18,17 +18,17 @@ import { SignUpButton, SignedIn, SignedOut } from "@clerk/nextjs"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
-const petIcons: LucideIcon[] = [PawPrint, Cat, Dog, Fish, Bird, Rabbit]
-
-function randomHorizontalPosition() {
-  return {
-    left: `${Math.random() * 80 + 10}%`,
-  }
-}
-
-function getRandomPetIcon() {
-  return petIcons[Math.floor(Math.random() * petIcons.length)]
-}
+// Fixed values: random ones differed between the server and the browser.
+const driftingIcons = [
+  { Icon: PawPrint, left: '12%', size: 26, duration: 24, delay: 0 },
+  { Icon: Cat, left: '27%', size: 32, duration: 29, delay: 5 },
+  { Icon: Fish, left: '39%', size: 22, duration: 22, delay: 2 },
+  { Icon: Dog, left: '52%', size: 34, duration: 27, delay: 7 },
+  { Icon: Bird, left: '63%', size: 24, duration: 21, delay: 3 },
+  { Icon: Rabbit, left: '74%', size: 30, duration: 26, delay: 1 },
+  { Icon: PawPrint, left: '83%', size: 21, duration: 30, delay: 6 },
+  { Icon: Cat, left: '89%', size: 28, duration: 23, delay: 4 },
+]
 
 function FloatingBubble({
   icon: Icon,
@@ -99,37 +99,21 @@ export default function HeroSection() {
         <Sun className="h-9 w-9 drop-shadow-[0_8px_16px_rgba(250,204,21,0.42)] sm:h-12 sm:w-12" />
       </motion.div>
 
-      {[...Array(8)].map((_, index) => {
-        const RandomIcon = getRandomPetIcon()
+      {driftingIcons.map(({ Icon, left, size, duration, delay }, index) => (
+        <motion.div
+          key={`floating-${index}`}
+          className="pointer-events-none absolute bottom-[-10%] text-indigo-300/25 motion-reduce:hidden"
+          style={{ left }}
+          initial={{ opacity: 0, scale: 0, y: 0 }}
+          // Moving with a transform keeps the page from re-laying out on every frame.
+          animate={{ opacity: [0, 0.25, 0], scale: [0.6, 1, 0.6], y: '-120vh' }}
+          transition={{ duration, delay, repeat: Number.POSITIVE_INFINITY, ease: 'linear' }}
+        >
+          <Icon size={size} />
+        </motion.div>
+      ))}
 
-        return (
-          <motion.div
-            key={`floating-${index}`}
-            className="pointer-events-none absolute text-indigo-300/25"
-            style={randomHorizontalPosition()}
-            initial={{
-              opacity: 0,
-              scale: 0,
-              bottom: "-10%",
-            }}
-            animate={{
-              opacity: [0, 0.25, 0],
-              scale: [0.6, 1, 0.6],
-              bottom: "110%",
-            }}
-            transition={{
-              duration: Math.random() * 10 + 20,
-              delay: Math.random() * 8,
-              repeat: Number.POSITIVE_INFINITY,
-              ease: "linear",
-            }}
-          >
-            <RandomIcon size={Math.random() * 16 + 20} />
-          </motion.div>
-        )
-      })}
-
-      <div className="pointer-events-none absolute inset-0">
+      <div className="pointer-events-none absolute inset-0 motion-reduce:hidden">
         <div className="absolute left-[10%] top-[72%]">
           <FloatingBubble icon={Dog} delay={0} size="large" color="blue" />
         </div>
@@ -229,7 +213,7 @@ export default function HeroSection() {
                 </SignedIn>
 
                 <Button asChild variant="petSoft" size="hero" className="w-full sm:w-auto">
-                  <a href="#about">
+                  <a href="#services">
                     Learn More
                     <span aria-hidden>↓</span>
                   </a>
@@ -245,7 +229,7 @@ export default function HeroSection() {
               className="order-1 mx-auto w-full max-w-[18rem] sm:max-w-[22rem] lg:order-2"
             >
               <div className="relative aspect-square overflow-hidden p-3">
-                <Image src={logo} alt="Borkin Industries" fill className="object-contain p-2" priority />
+                <Image src={logo} alt="Borkin Industries" fill sizes="(max-width: 640px) 18rem, 22rem" className="object-contain p-2" priority />
               </div>
             </motion.div>
           </div>
