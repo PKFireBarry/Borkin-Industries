@@ -10,6 +10,7 @@ import {
   deleteContractorApplication,
 } from '@/lib/firebase/contractors'
 import AdminApplicationsClient, { type Application } from './AdminApplicationsClient'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 // Helper function to serialize Firestore timestamps
 function serializeTimestamps(obj: any): any {
@@ -34,6 +35,7 @@ function serializeTimestamps(obj: any): any {
 
 async function approveContractor(id: string) {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationStatus(id, 'approved')
@@ -74,6 +76,7 @@ async function approveContractor(id: string) {
 
 async function rejectContractor(id: string) {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationStatus(id, 'rejected')
@@ -114,6 +117,7 @@ async function rejectContractor(id: string) {
 
 async function reinstateContractor(id: string) {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationStatus(id, 'pending')
@@ -154,6 +158,7 @@ async function reinstateContractor(id: string) {
 
 async function gradeApplication(id: string, score: number) {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationScreeningScore(id, score, user.emailAddresses[0]?.emailAddress || 'unknown')
@@ -161,6 +166,7 @@ async function gradeApplication(id: string, score: number) {
 
 async function createTestApplication() {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await createTestContractorApplication()
@@ -168,12 +174,14 @@ async function createTestApplication() {
 
 async function deleteApplication(id: string) {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await deleteContractorApplication(id)
 }
 
 export default async function AdminApplicationsPage() {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     redirect('/not-authorized')

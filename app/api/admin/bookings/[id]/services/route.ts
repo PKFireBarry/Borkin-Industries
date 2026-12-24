@@ -10,6 +10,7 @@ import type { Booking } from '@/types/booking'
 import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
@@ -17,6 +18,7 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  await ensureServerSession()
   try {
     const { id } = await params
     const user = await currentUser()

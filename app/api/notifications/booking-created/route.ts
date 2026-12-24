@@ -4,8 +4,10 @@ import { bookingForCaller } from '@/lib/auth/api-guard'
 import { getClientProfile } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function POST(req: NextRequest) {
+  await ensureServerSession()
   try {
     const { bookingId } = await req.json()
     

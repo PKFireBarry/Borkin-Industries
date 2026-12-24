@@ -16,6 +16,7 @@ import { DashboardPageContent, DashboardPageShell } from '../../components/dashb
 import { ArrowLeft, Terminal } from 'lucide-react'
 import { auth } from '@clerk/nextjs/server'
 import type { ChatInputData } from '@/types/messaging'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 interface ChatPageProps {
   params: {
@@ -24,6 +25,7 @@ interface ChatPageProps {
 }
 
 async function getChatPageData(chatId: string, currentUserId: string) {
+  await ensureServerSession()
   const booking = await getBookingById(chatId)
   if (!booking) {
     console.warn(`Booking not found for chat ID (bookingId): ${chatId}`)
@@ -100,6 +102,7 @@ async function getChatPageData(chatId: string, currentUserId: string) {
 }
 
 export default async function ChatPage({ params }: ChatPageProps) {
+  await ensureServerSession()
   const { chatId } = await params
   const authResult = await auth()
 

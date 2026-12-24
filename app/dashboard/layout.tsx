@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation'
 import { SignOutButton, UserButton, useUser } from '@clerk/nextjs'
 import { getChatsForUser } from '@/app/actions/messaging-actions'
 import { AdminNav } from './components/admin-nav'
+import { FirebaseGate } from '@/components/firebase-session'
 import { Button } from '@/components/ui/button'
 import {
   Calendar,
@@ -127,7 +128,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [user?.id, pathname])
 
   if (isContractorApply) {
-    return <>{children}</>
+    return <FirebaseGate>{children}</FirebaseGate>
   }
 
   const navItems = role && navItemsByRole[role] ? navItemsByRole[role] : []
@@ -353,7 +354,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       ) : null}
 
       <main className="min-w-0 flex-1 overflow-x-hidden pt-20 lg:pt-0">
-        {children}
+        <FirebaseGate>{children}</FirebaseGate>
       </main>
     </div>
   )

@@ -11,7 +11,7 @@ import {
   removeGigTimeFromContractorCalendar,
 } from './contractors'
 import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
-import { recordCouponUsage } from './coupons'
+import { api, currentUid, inBrowser } from './browser'
 import { validateBookingRequest } from './booking-conflicts'
 
 // Helper function to calculate the number of days
@@ -248,22 +248,8 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
   const platformFeeInCents = calculatePlatformFee(baseServiceAmountInCents);
   const estimatedStripeFeeInCents = calculateStripeFee(baseServiceAmountInCents);
 
-  // Fetch contractor stripe account ID
-  let contractorStripeAccountId: string | undefined = undefined;
-  try {
-    const contractorDocRef = doc(db, "contractors", data.contractorId);
-    const contractorSnap = await getDoc(contractorDocRef);
-    if (contractorSnap.exists()) {
-      contractorStripeAccountId = contractorSnap.data()?.stripeAccountId;
-    }
-    if (!contractorStripeAccountId) {
-        throw new Error ("Contractor Stripe Account ID not found for " + data.contractorId);
-    }
-  } catch(err){
-    console.error("Failed to fetch contractor Stripe Account ID:", err);
-    throw new Error("Could not retrieve contractor payment details.");
-  }
-  
+  // The server looks up and verifies the contractor's payout account when it creates the payment.
+
   const newBookingDocRef = doc(collection(db, 'bookings')); // Create ref to get ID first
 
   // Create service breakdown for metadata
@@ -351,27 +337,12 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
   // Record coupon usage if coupon was applied
   if (data.couponCode && data.couponDiscount && data.originalPrice) {
     try {
-      // Get coupon ID from code for recording usage
-      const { getCouponByCode } = await import('./coupons');
-      const coupon = await getCouponByCode(data.couponCode);
-      if (coupon) {
-        await recordCouponUsage(
-          coupon.id,
-          newBookingDocRef.id,
-          data.clientId,
-          data.contractorId,
-          Math.round(data.couponDiscount * 100), // Convert to cents
-          Math.round(data.originalPrice * 100), // Convert to cents
-          paymentAmountInCents
-        );
-      }
+      await api('/api/coupons/redeem', { bookingId: newBookingDocRef.id })
     } catch (error) {
-      console.error('Failed to record coupon usage:', error);
-      // Don't fail the booking creation if coupon recording fails
+      console.error('Failed to record coupon usage:', error)
     }
   }
   
-  // Send email notifications via API route (to avoid client-side Node.js module issues)
   try {
     const response = await fetch('/api/notifications/booking-created', {
       method: 'POST',
@@ -398,6 +369,10 @@ export async function removeBooking(bookingId: string): Promise<void> {
 }
 
 export async function getGigsForContractor(contractorId: string): Promise<Booking[]> {
+  // Someone else's calendar: the server returns the busy times and nothing about who booked.
+  if (inBrowser() && currentUid() !== contractorId) {
+    return api<Booking[]>(`/api/contractors/${encodeURIComponent(contractorId)}/busy`)
+  }
   const bookingsRef = collection(db, 'bookings')
   const q = query(bookingsRef, where('contractorId', '==', contractorId))
   const snapshot = await getDocs(q)
@@ -572,6 +547,10 @@ export async function setClientCompleted(bookingId: string, completed: boolean):
 }
 
 export async function setContractorCompleted(bookingId: string, completed: boolean, completedAt?: string): Promise<void> {
+  if (inBrowser()) {
+    await api('/api/bookings/contractor-completed', { bookingId, completed })
+    return
+  }
   const bookingRef = doc(db, 'bookings', bookingId)
   const timestamp = completedAt || new Date().toISOString()
   await updateDoc(bookingRef, {
@@ -587,6 +566,11 @@ export async function saveBookingReview(
   contractorId: string,
   // clientId: string // If needed for contractor review object
 ): Promise<void> {
+  // The server saves it: a client may not write to the contractor's record.
+  if (inBrowser()) {
+    await api('/api/reviews', { bookingId, rating: reviewData.rating, comment: reviewData.comment })
+    return
+  }
   const bookingRef = doc(db, 'bookings', bookingId);
   const reviewToSaveOnBooking = {
       ...reviewData,
@@ -754,9 +738,9 @@ export async function updateBookingServices({ bookingId, newServices, userId, ne
     newStatus = 'pending'
     statusReverted = true
 
-    // Remove gig dates from contractor calendar since booking is no longer approved
-    if (booking.time?.startTime && booking.time?.endTime) {
-      // Time-based booking
+    if (inBrowser()) {
+      await api('/api/calendar/release', { bookingId })
+    } else if (booking.time?.startTime && booking.time?.endTime) {
       await removeGigTimeFromContractorCalendar(
         booking.contractorId,
         booking.startDate,
@@ -764,12 +748,10 @@ export async function updateBookingServices({ bookingId, newServices, userId, ne
         { startTime: booking.time.startTime, endTime: booking.time.endTime }
       )
     } else {
-      // Full-day booking
       await removeGigDatesFromContractorCalendar(booking.contractorId, booking.startDate, booking.endDate)
     }
   }
 
-  // Update Firestore booking with new amounts (no Stripe processing during edits)
   await updateDoc(bookingRef, {
     services: servicesToSave,
     paymentAmount: newTotal / 100, // Total amount client pays

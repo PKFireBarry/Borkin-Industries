@@ -2,6 +2,7 @@ import { db } from '../../firebase'
 import { collection, query, where, getDocs } from 'firebase/firestore'
 import type { Booking } from '@/types/booking'
 import type { TimeSlot } from '@/types/contractor'
+import { api, currentUid, inBrowser } from './browser'
 
 export interface BookingConflict {
   bookingId: string
@@ -66,6 +67,21 @@ export function doTimeSlotsOverlap(slot1: TimeSlot, slot2: TimeSlot): boolean {
   return rangesOverlap(s1, e1, s2, e2)
 }
 
+/** Confirmed bookings only. Another person's calendar comes from the server, without names. */
+async function confirmedBookings(contractorId: string): Promise<Booking[]> {
+  if (inBrowser() && currentUid() !== contractorId) {
+    const busy = await api<Booking[]>(`/api/contractors/${encodeURIComponent(contractorId)}/busy`)
+    return busy.filter(b => b.status === 'approved' || b.status === 'completed')
+  }
+  const q = query(
+    collection(db, 'bookings'),
+    where('contractorId', '==', contractorId),
+    where('status', 'in', ['approved', 'completed'])
+  )
+  const snapshot = await getDocs(q)
+  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Booking))
+}
+
 /**
  * Get all bookings for a contractor within a date range
  */
@@ -74,15 +90,7 @@ export async function getContractorBookingsInRange(
   startDate: string,
   endDate: string
 ): Promise<Booking[]> {
-  const bookingsRef = collection(db, 'bookings')
-  const q = query(
-    bookingsRef,
-    where('contractorId', '==', contractorId),
-    where('status', 'in', ['approved', 'completed']) // Only consider confirmed bookings
-  )
-  
-  const snapshot = await getDocs(q)
-  const allBookings = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Booking))
+  const allBookings = await confirmedBookings(contractorId)
   
   // Filter bookings that overlap with the requested date range
   const start = new Date(startDate)

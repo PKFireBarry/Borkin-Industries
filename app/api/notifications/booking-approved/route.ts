@@ -5,8 +5,10 @@ import { getClientProfile } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import type { Booking } from '@/types/booking'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function POST(request: NextRequest) {
+  await ensureServerSession()
   try {
     const { booking: requested }: { booking?: Booking } = await request.json()
 

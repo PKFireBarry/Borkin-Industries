@@ -6,10 +6,12 @@ import { db } from '@/firebase'
 import { doc, getDoc } from 'firebase/firestore'
 import type { Contractor } from '@/types/contractor'
 import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(req: NextRequest) {
+  await ensureServerSession()
   const caller = await getCaller()
   if (!caller) return unauthorized()
 

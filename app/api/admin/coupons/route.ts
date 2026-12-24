@@ -7,8 +7,10 @@ import {
   getCouponUsageHistory 
 } from '@/lib/firebase/coupons'
 import { CreateCouponData } from '@/types/coupon'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function GET(request: NextRequest) {
+  await ensureServerSession()
   try {
     const user = await currentUser()
     
@@ -46,6 +48,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  await ensureServerSession()
   try {
     const user = await currentUser()
     

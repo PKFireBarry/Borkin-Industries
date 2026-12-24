@@ -2,6 +2,7 @@ import { currentUser } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 import { isAdmin } from '@/lib/auth/role-helpers'
 import { getBookingById } from '@/lib/firebase/bookings'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 import type { Booking } from '@/types/booking'
 
 export type Caller = { userId: string; isAdmin: boolean }
@@ -10,6 +11,7 @@ export type Caller = { userId: string; isAdmin: boolean }
 export async function getCaller(): Promise<Caller | null> {
   const user = await currentUser()
   if (!user) return null
+  await ensureServerSession()
   return { userId: user.id, isAdmin: isAdmin(user) }
 }
 

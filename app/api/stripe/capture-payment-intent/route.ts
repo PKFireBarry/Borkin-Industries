@@ -3,10 +3,12 @@ import Stripe from 'stripe'
 import { bookingForCaller, forbidden } from '@/lib/auth/api-guard'
 import { ownsCustomer } from '@/lib/auth/stripe-ownership'
 import { BookingPaymentCaptureError, captureBookingPayment } from '@/lib/stripe/capture-booking-payment'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(req: NextRequest) {
+  await ensureServerSession()
   const { paymentIntentId, bookingId } = await req.json()
 
   try {

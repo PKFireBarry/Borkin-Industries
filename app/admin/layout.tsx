@@ -4,6 +4,7 @@ import { ReactNode } from 'react'
 import { UserButton } from '@clerk/nextjs'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { FirebaseGate } from '@/components/firebase-session'
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -74,7 +75,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
       {/* Main Content */}
       <main className="container mx-auto px-4 py-6">
-        {children}
+        <FirebaseGate>{children}</FirebaseGate>
       </main>
     </div>
   )

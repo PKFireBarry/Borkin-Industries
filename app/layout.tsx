@@ -3,6 +3,7 @@ import { ClerkProvider } from '@clerk/nextjs'
 import { Boogaloo, Bubblegum_Sans, Fredoka, Geist, Geist_Mono, Permanent_Marker } from 'next/font/google'
 import './globals.css'
 import { BanCheck } from '@/components/ban-check'
+import { FirebaseSessionProvider } from '@/components/firebase-session'
 import { Toaster } from "@/components/ui/sonner"
 import { PostHogPageView } from '@/components/posthog-pageview'
 import { PostHogIdentify } from '@/components/posthog-identify'
@@ -76,8 +77,10 @@ export default function RootLayout({
         <body className={`${geistSans.variable} ${geistMono.variable} ${permanentMarker.variable} ${fredoka.variable} ${boogaloo.variable} ${bubblegumSans.variable} antialiased`}>
           <PostHogPageView />
           <PostHogIdentify />
-          <BanCheck />
-          {children}
+          <FirebaseSessionProvider>
+            <BanCheck />
+            {children}
+          </FirebaseSessionProvider>
           <Toaster />
           <Analytics />
         </body>

@@ -4,10 +4,12 @@ import Stripe from 'stripe'
 import { ownsCustomer } from '@/lib/auth/stripe-ownership'
 import { getClientProfile, updateClientProfile } from '@/lib/firebase/client'
 import { getBaseAppUrl, isStripeTestMode } from '@/lib/utils'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(_req: NextRequest) {
+  await ensureServerSession()
   try {
     const user = await currentUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

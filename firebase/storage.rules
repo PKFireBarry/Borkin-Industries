@@ -1,0 +1,44 @@
+rules_version = '2';
+
+// Publish together with firestore.rules. Download links the app already stored
+// keep working, because Firebase links carry their own token.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function signedIn() {
+      return request.auth != null && request.auth.token.get('app', false) == true;
+    }
+    function isStaff() {
+      return signedIn() && (request.auth.token.get('server', false) == true
+        || request.auth.token.get('role', '') == 'admin');
+    }
+    function isImage() {
+      return request.resource.contentType.matches('image/.*')
+        && request.resource.size < 10 * 1024 * 1024;
+    }
+    // Files named with the owner's ID and a dash, such as "<id>-rex".
+    function startsWithUid(name) {
+      return signedIn() && name.matches(request.auth.uid + '-.*');
+    }
+
+    match /avatars/{name} {
+      allow read: if isStaff() || (signedIn() && name == request.auth.uid);
+      allow write: if signedIn() && name == request.auth.uid && isImage();
+    }
+    match /contractor-avatars/{name} {
+      allow read: if isStaff() || (signedIn() && name == request.auth.uid);
+      allow write: if signedIn() && name == request.auth.uid && isImage();
+    }
+    match /pets/{name} {
+      allow read: if isStaff() || startsWithUid(name);
+      allow write: if startsWithUid(name) && isImage();
+    }
+    // Tax forms: the contractor uploads once, and only they and staff can read.
+    match /w9s/{name} {
+      allow read: if isStaff() || startsWithUid(name);
+      allow create: if resource == null && startsWithUid(name)
+        && request.resource.contentType == 'application/pdf'
+        && request.resource.size < 10 * 1024 * 1024;
+    }
+  }
+}

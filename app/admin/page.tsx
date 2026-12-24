@@ -23,8 +23,10 @@ import {
   CheckCircle,
   Clock
 } from 'lucide-react'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export default async function AdminDashboardPage() {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     redirect('/not-authorized')

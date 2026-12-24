@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { removeClient, addBannedClient } from '@/lib/firebase/clients'
 import { currentUser } from '@clerk/nextjs/server'
 import { isAdmin } from '@/lib/auth/role-helpers'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function POST(req: NextRequest) {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

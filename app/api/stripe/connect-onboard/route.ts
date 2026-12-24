@@ -5,10 +5,12 @@ import { getAuth } from '@clerk/nextjs/server'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { db } from '@/firebase'
 import { getBaseAppUrl, isStripeTestMode } from '@/lib/utils'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 
 export async function POST(req: NextRequest) {
+  await ensureServerSession()
   const { userId } = getAuth(req)
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 

@@ -4,6 +4,7 @@ import { isAdmin } from '@/lib/auth/role-helpers'
 import { redirect } from 'next/navigation'
 import AdminServicesClient from './AdminServicesClient'
 import type { PlatformService } from '@/types/service' // Assuming PlatformService is defined here or in a shared types file
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 interface FirebaseTimestamp {
   toDate: () => Date;
@@ -47,6 +48,7 @@ function serializeTimestamps(service: ServiceWithTimestamps): PlatformService {
 }
 
 export default async function AdminServicesPage() {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     redirect('/not-authorized')

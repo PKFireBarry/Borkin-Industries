@@ -5,15 +5,17 @@ import { useRouter } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/firebase';
+import { useFirebaseReady } from '@/components/firebase-session';
 
 export function BanCheck() {
   const { user, isLoaded } = useUser();
   const router = useRouter();
   const [isChecked, setIsChecked] = useState(false);
+  const ready = useFirebaseReady();
 
   useEffect(() => {
     // Only run once the user is loaded and we haven't already checked
-    if (!isLoaded || isChecked || !user) return;
+    if (!isLoaded || !ready || isChecked || !user) return;
 
     const checkIfBanned = async () => {
       try {
@@ -71,7 +73,7 @@ export function BanCheck() {
     };
 
     checkIfBanned();
-  }, [user, isLoaded, isChecked, router]);
+  }, [user, isLoaded, ready, isChecked, router]);
 
   // This component doesn't render anything
   return null;

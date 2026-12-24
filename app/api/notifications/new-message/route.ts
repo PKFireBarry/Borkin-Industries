@@ -6,6 +6,7 @@ import { getContractorProfile } from '@/lib/firebase/contractors'
 import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { Message } from '@/types/messaging'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 interface MessageNotificationRequest {
   recipientId: string
@@ -21,6 +22,7 @@ interface MessageNotificationRequest {
 }
 
 export async function POST(request: NextRequest) {
+  await ensureServerSession()
   try {
     const { message }: MessageNotificationRequest = await request.json()
 

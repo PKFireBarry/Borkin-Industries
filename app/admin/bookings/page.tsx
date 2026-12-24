@@ -7,6 +7,7 @@ import { currentUser } from '@clerk/nextjs/server'
 import { isAdmin } from '@/lib/auth/role-helpers'
 import { redirect } from 'next/navigation'
 import BookingsSummary from './BookingsSummary'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 // Helper function to serialize Firestore timestamps
 function serializeTimestamps(obj: any): any {
@@ -61,6 +62,7 @@ function robustGetTime(dateValue: string | Date | { seconds: number, nanoseconds
 }
 
 export default async function AdminBookingsPage() {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     redirect('/not-authorized')

@@ -4,8 +4,10 @@ import type { Contractor } from '@/types/contractor'
 import type { ContractorServiceOffering } from '@/types/service'
 import type { DayAvailability, TimeSlot } from '@/types/contractor'
 import { getRandomQuestions } from '@/lib/screening/questions'
+import { api, currentUid, inBrowser } from '@/lib/firebase/browser'
 
 export async function getAllContractors(): Promise<Contractor[]> {
+  if (inBrowser()) return api<Contractor[]>('/api/contractors')
   const contractorsRef = collection(db, 'contractors')
   const snapshot = await getDocs(contractorsRef)
   return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contractor))
@@ -263,6 +265,9 @@ export async function getApprovedContractors(): Promise<Contractor[]> {
 }
 
 export async function getContractorProfile(userId: string): Promise<Contractor | null> {
+  if (inBrowser() && currentUid() !== userId) {
+    return api<Contractor | null>(`/api/contractors/${encodeURIComponent(userId)}`)
+  }
   const contractorRef = doc(db, 'contractors', userId)
   const snapshot = await getDoc(contractorRef)
   if (!snapshot.exists()) return null
@@ -538,6 +543,11 @@ export async function saveContractorFeedback(
   bookingId: string,
   feedbackComment: string
 ): Promise<void> {
+  // Ratings can only be written by the server, so nobody can add their own stars.
+  if (inBrowser()) {
+    await api('/api/reviews/feedback', { bookingId, comment: feedbackComment })
+    return
+  }
   const contractorRef = doc(db, 'contractors', contractorId)
   const contractorSnap = await getDoc(contractorRef)
 

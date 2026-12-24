@@ -8,6 +8,7 @@ import { getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import { sendBookingCompletionReminder } from '@/lib/notifications/completion-reminders'
 import { captureBookingPayment } from '@/lib/stripe/capture-booking-payment'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const REMINDER_INTERVAL_MS = 24 * 60 * 60 * 1000
 const AUTO_RELEASE_INTERVAL_MS = 48 * 60 * 60 * 1000
@@ -24,6 +25,7 @@ function isAuthorizedCronRequest(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  await ensureServerSession()
   if (!isAuthorizedCronRequest(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }

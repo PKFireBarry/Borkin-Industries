@@ -8,11 +8,13 @@ import {
   deleteCoupon 
 } from '@/lib/firebase/coupons'
 import { UpdateCouponData } from '@/types/coupon'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  await ensureServerSession()
   try {
     const { id } = await params
     const user = await currentUser()
@@ -41,6 +43,7 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  await ensureServerSession()
   try {
     const { id } = await params
     const user = await currentUser()
@@ -98,6 +101,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  await ensureServerSession()
   try {
     const { id } = await params
     const user = await currentUser()

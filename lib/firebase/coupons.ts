@@ -21,6 +21,7 @@ import {
   CreateCouponData, 
   UpdateCouponData 
 } from '../../types/coupon'
+import { api, inBrowser } from './browser'
 
 /**
  * Creates a new coupon
@@ -197,6 +198,10 @@ export async function validateCoupon(
   contractorId: string, 
   bookingAmount: number
 ): Promise<CouponValidationResult> {
+  if (inBrowser()) {
+    // Coupon records are private, so the server checks the code.
+    return api('/api/coupons/validate', { code, contractorId, bookingAmount })
+  }
   try {
     const coupon = await getCouponByCode(code)
     
