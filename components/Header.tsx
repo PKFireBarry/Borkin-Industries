@@ -25,10 +25,10 @@ export default function Header() {
   }, [isMobileMenuOpen])
 
   const navItems = [
-    { href: "#hero", label: "Home" },
-    { href: "#services", label: "Services" },
-    { href: "#about", label: "About" },
-    { href: "#contact", label: "Contact" },
+    { href: "/#hero", label: "Home" },
+    { href: "/#services", label: "Services" },
+    { href: "/#about", label: "About" },
+    { href: "/#contact", label: "Contact" },
   ]
 
   return (
@@ -43,7 +43,7 @@ export default function Header() {
           {/* Logo */}
           <Link 
             className="group flex shrink-0 items-center justify-center lg:justify-self-start" 
-            href="#hero"
+            href="/#hero"
             onMouseEnter={() => setIsHovered(true)}
             onMouseLeave={() => setIsHovered(false)}
           >
