@@ -11,6 +11,7 @@ import Header from "@/components/Header";
 import ContactComponent from "@/components/Contact";
 import WhyChooseUs from "@/components/WhyChooseUs";
 import ServicesSection from "@/components/ServicesSection";
+import AppTabBar from "@/components/AppTabBar";
 import { getAllPlatformServices } from "@/lib/firebase/services";
 import type { PlatformService } from "@/types/service";
 
@@ -67,7 +68,11 @@ export default async function Home() {
         <WhyChooseUs/>
         <div id="contact"><ContactComponent /></div>
       </main>
-      <Footer />
+      {/* Room under the footer for the phone tab bar. */}
+      <div className="pb-24 lg:pb-0">
+        <Footer />
+      </div>
+      <AppTabBar />
     </div>
   );
 }

@@ -10,6 +10,10 @@ import {
   Bird,
   Rabbit,
   ArrowRight,
+  DoorOpen,
+  Footprints,
+  House,
+  Moon,
   type LucideIcon,
 } from "lucide-react"
 import Image from "next/image"
@@ -17,6 +21,7 @@ import logo from "../photo/logo.png"
 import { SignUpButton, SignedIn, SignedOut } from "@clerk/nextjs"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { Kitten, Puppy } from "@/components/PetMascots"
 
 // Fixed values: random ones differed between the server and the browser.
 const driftingIcons = [
@@ -28,6 +33,14 @@ const driftingIcons = [
   { Icon: Rabbit, left: '74%', size: 30, duration: 26, delay: 1 },
   { Icon: PawPrint, left: '83%', size: 21, duration: 30, delay: 6 },
   { Icon: Cat, left: '89%', size: 28, duration: 23, delay: 4 },
+]
+
+// App-style shortcuts to the services people book most.
+const shortcuts = [
+  { label: 'Drop-ins', Icon: DoorOpen, tone: 'from-rose-400 to-pink-500' },
+  { label: 'Dog walks', Icon: Footprints, tone: 'from-emerald-400 to-green-500' },
+  { label: 'Overnights', Icon: Moon, tone: 'from-violet-400 to-purple-500' },
+  { label: 'Boarding', Icon: House, tone: 'from-amber-400 to-yellow-500' },
 ]
 
 function FloatingBubble({
@@ -142,13 +155,15 @@ export default function HeroSection() {
         </div>
       </div>
 
-      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-14 pt-20 sm:px-6 sm:pb-16 sm:pt-24 lg:px-8 lg:pt-28">
+      <div className="relative z-10 mx-auto w-full max-w-6xl px-4 pb-28 pt-32 sm:px-6 sm:pb-32 sm:pt-40 lg:px-8">
         <motion.div
           initial={{ opacity: 0, y: 22 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-[2rem] border border-white/80 bg-white/74 p-5 shadow-[0_28px_80px_-34px_rgba(37,99,235,0.5)] backdrop-blur-xl sm:p-8 lg:p-10"
+          className="relative rounded-[2rem] border border-white/80 bg-white/74 p-5 shadow-[0_28px_80px_-34px_rgba(37,99,235,0.5)] backdrop-blur-xl sm:p-8 lg:p-10"
         >
+          <Kitten className="absolute -top-[3.9rem] left-6 w-20 sm:-top-[4.9rem] sm:left-10 sm:w-[6.5rem]" />
+          <Puppy className="absolute -top-[3.9rem] right-6 w-20 sm:-top-[4.9rem] sm:right-10 sm:w-[6.5rem]" />
           <div className="grid items-center gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:gap-10">
             <div className="order-2 text-left lg:order-1">
               <motion.h1
@@ -234,6 +249,21 @@ export default function HeroSection() {
             </motion.div>
           </div>
         </motion.div>
+
+        <nav aria-label="Popular services" className="mt-4 grid grid-cols-4 gap-2 sm:gap-4">
+          {shortcuts.map(({ label, Icon, tone }) => (
+            <a
+              key={label}
+              href="#services"
+              className="flex flex-col items-center gap-2 rounded-3xl border border-white/90 bg-white/85 px-1 py-3 text-center text-xs font-bold text-slate-700 shadow-[0_14px_30px_-18px_rgba(79,70,229,0.55)] backdrop-blur transition-transform hover:-translate-y-1 active:scale-95 sm:py-4 sm:text-sm"
+            >
+              <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${tone} text-white shadow-md sm:h-14 sm:w-14`}>
+                <Icon className="h-5 w-5 sm:h-7 sm:w-7" aria-hidden="true" />
+              </span>
+              {label}
+            </a>
+          ))}
+        </nav>
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0">

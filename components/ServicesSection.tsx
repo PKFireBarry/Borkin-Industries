@@ -9,8 +9,17 @@ import {
   PawPrint,
   Bird,
   Fish,
-  Beef,
+  Bath,
+  DoorOpen,
+  Footprints,
+  House,
+  Moon,
+  Pill,
+  Scissors,
+  type LucideIcon,
 } from 'lucide-react'
+import Link from 'next/link'
+import { SignedIn, SignedOut, SignUpButton } from '@clerk/nextjs'
 
 const customEasing = [0.22, 1, 0.36, 1]
 
@@ -50,24 +59,65 @@ const KEYWORDS_TO_HIGHLIGHT = [
   'certified',
 ]
 
+// Picks a picture for a service from its name, with a paw as the fallback.
+const SERVICE_ICONS: [RegExp, LucideIcon][] = [
+  [/drop/i, DoorOpen],
+  [/bath/i, Bath],
+  [/board/i, House],
+  [/walk/i, Footprints],
+  [/overnight/i, Moon],
+  [/nail|trim|groom/i, Scissors],
+  [/medic/i, Pill],
+  [/exotic|bird/i, Bird],
+  [/aquatic|fish/i, Fish],
+]
+
+const bookClasses =
+  'mt-auto inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl text-sm font-bold text-white shadow-md transition-transform hover:-translate-y-0.5 active:scale-95'
+
+function BookButton({ tone, name }: { tone: string; name: string }) {
+  const label = (
+    <>
+      <PawPrint className="h-4 w-4" aria-hidden="true" />
+      Book
+    </>
+  )
+  return (
+    <>
+      <SignedOut>
+        <SignUpButton mode="modal">
+          <button type="button" aria-label={`Book ${name}`} className={`${bookClasses} ${tone}`}>
+            {label}
+          </button>
+        </SignUpButton>
+      </SignedOut>
+      <SignedIn>
+        <Link href="/dashboard" aria-label={`Book ${name}`} className={`${bookClasses} ${tone}`}>
+          {label}
+        </Link>
+      </SignedIn>
+    </>
+  )
+}
+
 const serviceToneClasses = [
   {
-    dot: 'bg-rose-500',
+    tile: 'bg-gradient-to-br from-rose-500 to-pink-500',
     border: 'border-rose-100',
     bg: 'bg-gradient-to-br from-rose-50 to-pink-50',
   },
   {
-    dot: 'bg-emerald-500',
+    tile: 'bg-gradient-to-br from-emerald-500 to-green-600',
     border: 'border-emerald-100',
     bg: 'bg-gradient-to-br from-emerald-50 to-green-50',
   },
   {
-    dot: 'bg-violet-500',
+    tile: 'bg-gradient-to-br from-violet-500 to-purple-600',
     border: 'border-violet-100',
     bg: 'bg-gradient-to-br from-violet-50 to-purple-50',
   },
   {
-    dot: 'bg-amber-500',
+    tile: 'bg-gradient-to-br from-amber-500 to-orange-500',
     border: 'border-amber-100',
     bg: 'bg-gradient-to-br from-amber-50 to-yellow-50',
   },
@@ -164,7 +214,7 @@ export default function ServicesSection({ initialServices }: { initialServices?:
       {
         label: 'Large Animals',
         detail: 'Large-animal care for horses and farm companions with routine checks and handling.',
-        icon: <Beef className="h-6 w-6 text-emerald-600" />,
+        icon: <PawPrint className="h-6 w-6 text-emerald-600" />,
         card: 'border-emerald-100 bg-gradient-to-br from-emerald-50 to-green-50',
       },
       {
@@ -210,7 +260,55 @@ export default function ServicesSection({ initialServices }: { initialServices?:
           </p>
         </motion.div>
 
-        <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-100px' }} variants={stagger} className="mx-auto mb-8 max-w-6xl rounded-[2rem] border border-amber-100/60 bg-white/80 p-6 shadow-[0_24px_60px_-36px_rgba(245,158,11,0.2)] backdrop-blur-xl sm:p-8">
+        <motion.div
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: '-100px' }}
+          variants={stagger}
+          className="mx-auto max-w-6xl"
+        >
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <h3 className="text-xl font-black text-slate-900 sm:text-2xl">Available Services</h3>
+            <span className="rounded-full border border-amber-200 bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-700 sm:text-sm">
+              {services.length} services
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {services.map((service, index) => {
+              const tone = serviceToneClasses[index % serviceToneClasses.length]
+              const Icon = SERVICE_ICONS.find(([pattern]) => pattern.test(service.name))?.[1] ?? PawPrint
+              return (
+                <motion.div
+                  key={service.id}
+                  variants={fadeInUp}
+                  transition={{ duration: 0.45, delay: index * 0.04 }}
+                  className={`flex flex-col gap-3 rounded-[1.75rem] border-2 ${tone.border} ${tone.bg} p-5 shadow-[0_18px_36px_-24px_rgba(15,23,42,0.45)] transition-transform duration-200 hover:-translate-y-1`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-white shadow-md ${tone.tile}`}>
+                      <Icon className="h-7 w-7" aria-hidden="true" />
+                    </span>
+                    <h3 className="text-lg font-black leading-tight text-slate-900">{service.name}</h3>
+                  </div>
+
+                  <div className="rounded-2xl bg-white/75 p-3">
+                    {service.description ? (
+                      <RenderDescription description={service.description} />
+                    ) : (
+                      <p className="text-sm italic text-slate-500">
+                        Core service offering. Contact us for more specific details!
+                      </p>
+                    )}
+                  </div>
+                  <BookButton tone={tone.tile} name={service.name} />
+                </motion.div>
+              )
+            })}
+          </div>
+        </motion.div>
+
+        <motion.div initial="hidden" whileInView="visible" viewport={{ once: true, margin: '-100px' }} variants={stagger} className="mx-auto mt-10 max-w-6xl rounded-[2rem] border border-amber-100/60 bg-white/80 p-6 shadow-[0_24px_60px_-36px_rgba(245,158,11,0.2)] backdrop-blur-xl sm:p-8">
           <motion.div variants={fadeInUp} className="mb-5 flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-100 to-yellow-100 text-amber-600">
               <PawPrint className="h-5 w-5" />
@@ -235,52 +333,6 @@ export default function ServicesSection({ initialServices }: { initialServices?:
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.detail}</p>
               </motion.div>
             ))}
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-100px' }}
-          variants={stagger}
-          className="mx-auto max-w-6xl"
-        >
-          <div className="mb-4 flex items-center justify-between gap-4">
-            <h3 className="text-xl font-black text-slate-900 sm:text-2xl">Available Services</h3>
-            <span className="rounded-full border border-amber-200 bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-700 sm:text-sm">
-              {services.length} services
-            </span>
-          </div>
-
-          <div className="space-y-3">
-            {services.map((service, index) => {
-              const tone = serviceToneClasses[index % serviceToneClasses.length]
-              return (
-                <motion.div
-                  key={service.id}
-                  variants={fadeInUp}
-                  transition={{ duration: 0.45, delay: index * 0.04 }}
-                  className={`group rounded-2xl border ${tone.border} ${tone.bg} p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5`}
-                >
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-[240px_1fr] md:items-start md:gap-4">
-                    <div className="flex items-start gap-2 pt-0.5">
-                      <span className={`mt-1.5 h-2.5 w-2.5 flex-shrink-0 rounded-full ${tone.dot}`} />
-                      <h3 className="text-base font-black leading-tight text-slate-900 sm:text-lg">{service.name}</h3>
-                    </div>
-
-                    <div className="rounded-xl border border-white/80 bg-white/70 p-3 backdrop-blur-sm">
-                      {service.description ? (
-                        <RenderDescription description={service.description} />
-                      ) : (
-                        <p className="text-sm italic text-slate-500">
-                          Core service offering. Contact us for more specific details!
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </motion.div>
-              )
-            })}
           </div>
         </motion.div>
       </div>
