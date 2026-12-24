@@ -70,7 +70,7 @@ body:has(.app-felt) [role='dialog'] :is(h1, h2, h3)[class*='text-white'] {
 }
 
 /* ---------- buttons ---------- */
-body:has(.app-felt) :is(button, a)[data-variant]:is([data-variant='default'], [data-variant='petCta'], [data-variant='petPrimary'], [data-variant='destructive']):not([class*='bg-red-50']):not([class*='bg-white']) {
+body:has(.app-felt) :is(button, a)[data-variant]:is([data-variant='default'], [data-variant='petCta'], [data-variant='petPrimary'], [data-variant='destructive']):not([class*='bg-red-']):not([class*='bg-green-']):not([class*='bg-emerald-']):not([class*='bg-amber-']):not([class*='bg-orange-']):not([class*='bg-white']) {
   --press: #33509f;
   background-color: var(--felt-blue);
   background-image: none;

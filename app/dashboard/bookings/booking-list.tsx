@@ -32,7 +32,7 @@ import { ModalShell } from '../components/modal-shell'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { StatusBadge as DashboardStatusBadge } from '../components/status-badge'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
-import { cn } from '@/lib/utils'
+import { cn, formatClockTime } from '@/lib/utils'
 
 interface BookingListProps {
   bookings: Booking[]
@@ -1064,8 +1064,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
     const startTime = b.time?.startTime;
     const endTime = b.time?.endTime;
     if (!start || !end) return '';
-    const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + startTime : ''}`;
-    const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + endTime : ''}`;
+    const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + formatClockTime(startTime) : ''}`;
+    const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + formatClockTime(endTime) : ''}`;
     return `${startStr} — ${endStr}`;
   }
 

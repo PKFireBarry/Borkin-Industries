@@ -57,7 +57,11 @@ export function seed(persona: Persona): Record<string, any> {
   }
 
   // A second approved sitter, so the list is not a list of one.
-  docs['contractors/demo_sitter_2'] = contractor('demo_sitter_2', 'Jordan Lee', 'jordan@example.com', 'approved', 'acct_demo_2')
+  docs['contractors/demo_sitter_2'] = {
+    ...contractor('demo_sitter_2', 'Jordan Lee', 'jordan@example.com', 'approved', 'acct_demo_2'),
+    bio: 'Weekend and overnight sitter. No reviews yet. (Made-up profile.)',
+    ratings: [],
+  }
   docs['contractors/demo_sitter_2/serviceOfferings/drop_in'] = offering('demo_sitter_2', 'drop_in', 2200, 'one_time')
   docs['contractors/demo_sitter_2/serviceOfferings/overnight'] = offering('demo_sitter_2', 'overnight', 7000, 'daily')
   docs['demo_stripe/accounts/acct_demo_2'] = account('acct_demo_2', 'demo_sitter_2', true)

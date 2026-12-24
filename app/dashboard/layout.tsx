@@ -335,7 +335,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                   })}
                 </ul>
 
-                <div className="mt-6 rounded-[1.25rem] border border-slate-200/70 bg-slate-50/70 p-3">
+                <div className="mt-6 rounded-[1.25rem] border border-slate-200/70 bg-slate-50/70 p-3 empty:hidden">
                   <AdminNav />
                 </div>
               </div>

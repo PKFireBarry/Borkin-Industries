@@ -1,5 +1,6 @@
 "use client"
 
+import { formatClockTime } from '@/lib/utils'
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { format, formatDistanceToNow, isAfter, parseISO } from 'date-fns'
@@ -360,7 +361,7 @@ function DashboardHomePageContent() {
                             </div>
                             <div className="rounded-lg bg-purple-50 px-2 py-1.5 ring-1 ring-purple-200">
                               <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-purple-700">Time</div>
-                              <div className="mt-1 font-medium text-slate-900">{booking.time?.startTime || 'TBD'}</div>
+                              <div className="mt-1 font-medium text-slate-900">{formatClockTime(booking.time?.startTime) || 'TBD'}</div>
                             </div>
                             <div className="rounded-lg bg-green-50 px-2 py-1.5 ring-1 ring-green-200">
                               <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-green-700">Total</div>

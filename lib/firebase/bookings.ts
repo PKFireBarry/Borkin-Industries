@@ -1,5 +1,5 @@
 import { db } from '../../firebase'
-import { collection, query, where, getDocs, doc, setDoc, deleteDoc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore'
+import { collection, query, where, getDocs, doc, setDoc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore'
 import type { Booking } from '@/types/booking'
 import type { Contractor, DayAvailability, TimeSlot } from '@/types/contractor'
 import type { ContractorServiceOffering } from '@/types/service'
@@ -359,9 +359,9 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
   return newBookingDocRef.id;
 }
 
+/** An owner cancelling: the server releases the card hold and the sitter's calendar too. */
 export async function removeBooking(bookingId: string): Promise<void> {
-  const bookingRef = doc(db, 'bookings', bookingId)
-  await deleteDoc(bookingRef)
+  await api('/api/bookings/cancel', { bookingId })
 }
 
 export async function getGigsForContractor(contractorId: string): Promise<Booking[]> {

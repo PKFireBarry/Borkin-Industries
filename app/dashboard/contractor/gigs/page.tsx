@@ -1,4 +1,5 @@
 "use client"
+import { formatClockTime } from '@/lib/utils'
 import { useRequireRole } from '../../use-require-role'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardTitle } from '@/components/ui/card'
@@ -190,8 +191,8 @@ function getGigDateTimeRange(g: Gig) {
   const startTime = g.time?.startTime;
   const endTime = g.time?.endTime;
   if (!start || !end) return '';
-  const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + startTime : ''}`;
-  const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + endTime : ''}`;
+  const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + formatClockTime(startTime) : ''}`;
+  const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + formatClockTime(endTime) : ''}`;
   return `${startStr} — ${endStr}`;
 }
 
@@ -726,9 +727,9 @@ function ContractorGigsPageContent() {
     const { startTime, endTime } = time;
     if (startTime && endTime) {
       const hoursPerDay = calculateHours(startTime, endTime);
-      return `${formattedDate}, ${startTime} - ${endTime} (${hoursPerDay} hours)`;
+      return `${formattedDate}, ${formatClockTime(startTime)} - ${formatClockTime(endTime)} (${hoursPerDay} hours)`;
     } else if (startTime) {
-      return `${formattedDate}, ${startTime}`;
+      return `${formattedDate}, ${formatClockTime(startTime)}`;
     }
 
     return formattedDate;

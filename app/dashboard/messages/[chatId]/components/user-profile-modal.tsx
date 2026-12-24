@@ -1,5 +1,6 @@
 'use client';
 
+import { formatClockTime } from '@/lib/utils'
 import { useState, useEffect } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -162,8 +163,8 @@ export function UserProfileModal({ isOpen, onClose, participant, bookingId, curr
     
     if (!start || !end) return '';
     
-    const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + startTime : ''}`;
-    const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + endTime : ''}`;
+    const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + formatClockTime(startTime) : ''}`;
+    const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + formatClockTime(endTime) : ''}`;
     return `${startStr} — ${endStr}`;
   }
   

@@ -5,6 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/** "20:00" -> "8:00 PM". Anything that is not HH:mm is returned as it came. */
+export function formatClockTime(time?: string): string {
+  const match = /^(\d{1,2}):(\d{2})/.exec(time || '')
+  if (!match) return time || ''
+  const hour = Number(match[1])
+  return `${hour % 12 || 12}:${match[2]} ${hour < 12 ? 'AM' : 'PM'}`
+}
+
 /**
  * Ensures a URL has a proper scheme (http/https)
  * @param url - The URL to validate

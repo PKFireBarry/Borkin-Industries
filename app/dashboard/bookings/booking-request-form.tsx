@@ -1344,15 +1344,9 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                 return (
                   <div className="rounded-xl border border-blue-200/40 bg-white/80 p-3 sm:p-4">
                     <div className="space-y-2.5 sm:space-y-3">
-                      {appliedCoupon && originalPrice && (
-                        <div className="flex justify-between text-xs text-slate-600 sm:text-sm">
-                          <span>Original Price:</span>
-                          <span className="line-through">${originalPrice.toFixed(2)}</span>
-                        </div>
-                      )}
                       <div className="flex justify-between text-sm text-slate-700 sm:text-base">
                         <span>Services Subtotal:</span>
-                        <span className="font-semibold">${calculatedTotalPrice!.toFixed(2)}</span>
+                        <span className="font-semibold">${(appliedCoupon && originalPrice ? originalPrice : calculatedTotalPrice!).toFixed(2)}</span>
                       </div>
                       {appliedCoupon && (
                         <div className="flex justify-between text-xs text-green-600 sm:text-sm">
