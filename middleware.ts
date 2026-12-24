@@ -9,7 +9,6 @@ const isPublicApi = createRouteMatcher([
   '/api/cron/(.*)', // checks its own secret
   '/api/bookings/complete-from-email', // checks a signed link
   '/api/forms/w9-template', // the blank tax form
-  '/api/preview-check', // temporary, answers on previews only
 ])
 
 // Signed-out visitors are sent to sign in before these pages load.
