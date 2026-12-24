@@ -11,7 +11,6 @@ import Header from "@/components/Header";
 import ContactComponent from "@/components/Contact";
 import WhyChooseUs from "@/components/WhyChooseUs";
 import ServicesSection from "@/components/ServicesSection";
-import AppTabBar from "@/components/AppTabBar";
 import { getAllPlatformServices } from "@/lib/firebase/services";
 import type { PlatformService } from "@/types/service";
 
@@ -55,24 +54,18 @@ export default async function Home() {
   const services = await loadServices();
 
   return (
-    <div className="home-font-theme flex min-h-screen w-full flex-col overflow-x-hidden">
+    <div className="home-font-theme felt-page flex min-h-screen w-full flex-col overflow-x-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(businessInfo) }} />
       <Header />
       <main className="flex-1 flex flex-col w-full overflow-x-hidden">
-
-        
         <HeroSection />
-        <ServicesSection initialServices={services} />
-        <div id='about'><About /></div>
+        <div id='about' className="scroll-mt-20"><About /></div>
         <TeamSection />
         <WhyChooseUs/>
-        <div id="contact"><ContactComponent /></div>
+        <ServicesSection initialServices={services} />
+        <ContactComponent />
       </main>
-      {/* Room under the footer for the phone tab bar. */}
-      <div className="pb-24 lg:pb-0">
-        <Footer />
-      </div>
-      <AppTabBar />
+      <Footer />
     </div>
   );
 }

@@ -1,33 +1,17 @@
 'use client'
 
 import React, { useState } from 'react'
-import { motion } from 'framer-motion'
 import { Mail, Phone, Send, CheckCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import calico from '../photo/pets/calico-cat-rug.jpg'
+import { FeltFrame } from '@/components/felt/frame'
+import { FeltSeam } from '@/components/felt/seam'
+import { FeltPanel, FeltPatch } from '@/components/felt/stitch'
+import { FeltHeading } from '@/components/felt/yarn'
 
-const fadeInUp = {
-  hidden: { opacity: 0, y: 40 },
-  visible: { 
-    opacity: 1, 
-    y: 0,
-    transition: {
-      duration: 0.8,
-      ease: [0.22, 1, 0.36, 1]
-    }
-  }
-}
-
-const staggerContainer = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.15,
-      delayChildren: 0.1
-    }
-  }
-}
+const inputClasses =
+  'min-h-12 w-full rounded-2xl border-2 border-[#cdc3ec] bg-white px-4 py-3 text-base text-[var(--felt-ink)] placeholder:text-[#7d76a3] felt-focus focus:border-[var(--felt-purple)] focus:outline-none'
 
 // Contact Form Component
 function ContactForm() {
@@ -80,215 +64,156 @@ function ContactForm() {
 
   if (isSubmitted) {
     return (
-      <div className="relative">
-        <div className="absolute -inset-2 rounded-[1.6rem] bg-gradient-to-br from-blue-100 to-indigo-200 opacity-55" />
-        <div className="relative rounded-[1.5rem] border border-blue-100/60 bg-white/90 p-7 shadow-[0_24px_60px_-36px_rgba(59,130,246,0.3)] backdrop-blur-xl sm:p-8">
-          <div className="text-center">
-            <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4">
-              <CheckCircle className="w-8 h-8 text-white" />
-            </div>
-            <h3 className="text-2xl font-bold text-slate-900 mb-2">Message Sent!</h3>
-            <p className="text-slate-600 mb-6">
-              Thank you for reaching out. We&apos;ve received your message and will follow up as soon as we can.
-            </p>
-            <Button
-              variant="petPrimary"
-              size="lg"
-              className="rounded-xl"
-              onClick={() => setIsSubmitted(false)}
-            >
-              Send Another Message
-            </Button>
-          </div>
+      <div className="text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#a5dfb8] text-[#1d6d41]">
+          <CheckCircle aria-hidden="true" className="h-6 w-6" />
         </div>
+        <h3 className="mt-4 text-2xl sm:text-3xl">Message Sent!</h3>
+        <p className="mt-2 text-[var(--felt-ink-soft)]">
+          Thank you for reaching out. We&apos;ve received your message and will follow up as soon as we can.
+        </p>
+        <Button
+          variant="feltPrimary"
+          size="felt"
+          className="mt-6"
+          onClick={() => setIsSubmitted(false)}
+        >
+          Send Another Message
+        </Button>
       </div>
     )
   }
 
   return (
-    <div className="relative">
-      <div className="absolute -inset-2 rounded-[1.6rem] bg-gradient-to-br from-blue-100/40 to-indigo-100/30 opacity-55" />
-      <div className="relative rounded-[1.5rem] border border-blue-100/50 bg-white/90 p-6 shadow-[0_24px_60px_-36px_rgba(59,130,246,0.2)] backdrop-blur-xl sm:p-8">
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Spam trap: hidden from people, filled in by scripts. */}
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Spam trap: hidden from people, filled in by scripts. */}
+      <input
+        type="text"
+        name="website"
+        value={formData.website}
+        onChange={handleChange}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
+        className="absolute -left-[9999px] h-px w-px opacity-0"
+      />
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="name" className="mb-2 block font-semibold text-[var(--felt-ink)]">
+            Your Name *
+          </label>
           <input
             type="text"
-            name="website"
-            value={formData.website}
+            id="name"
+            name="name"
+            value={formData.name}
             onChange={handleChange}
-            tabIndex={-1}
-            autoComplete="off"
-            aria-hidden="true"
-            className="absolute -left-[9999px] h-px w-px opacity-0"
+            required
+            className={inputClasses}
+            placeholder="Enter your full name"
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="name" className="block text-sm font-semibold text-slate-700 mb-2">
-                Your Name *
-              </label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300 text-slate-900 placeholder-slate-400"
-                placeholder="Enter your full name"
-              />
-            </div>
-            <div>
-              <label htmlFor="email" className="block text-sm font-semibold text-slate-700 mb-2">
-                Email Address *
-              </label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300 text-slate-900 placeholder-slate-400"
-                placeholder="your.email@example.com"
-              />
-            </div>
-          </div>
-          
-          <div>
-            <label htmlFor="subject" className="block text-sm font-semibold text-slate-700 mb-2">
-              Subject *
-            </label>
-            <input
-              type="text"
-              id="subject"
-              name="subject"
-              value={formData.subject}
-              onChange={handleChange}
-              required
-              className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300 text-slate-900 placeholder-slate-400"
-              placeholder="What can we help you with?"
-            />
-          </div>
-          
-          <div>
-            <label htmlFor="message" className="block text-sm font-semibold text-slate-700 mb-2">
-              Message *
-            </label>
-            <textarea
-              id="message"
-              name="message"
-              value={formData.message}
-              onChange={handleChange}
-              required
-              rows={5}
-              className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-300 text-slate-900 placeholder-slate-400 resize-none"
-              placeholder="Tell us more about your pet care needs or any questions you have..."
-            />
-          </div>
-          
-          <Button
-            type="submit"
-            variant="petPrimary"
-            size="lg"
-            className="w-full rounded-xl py-4 text-base"
-            disabled={isSubmitting}
-            loading={isSubmitting}
-            loadingText="Sending..."
-            leftIcon={!isSubmitting ? <Send className="w-5 h-5" /> : undefined}
-          >
-            Send Message
-          </Button>
-        </form>
-        
+        </div>
+        <div>
+          <label htmlFor="email" className="mb-2 block font-semibold text-[var(--felt-ink)]">
+            Email Address *
+          </label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            value={formData.email}
+            onChange={handleChange}
+            required
+            className={inputClasses}
+            placeholder="your.email@example.com"
+          />
+        </div>
       </div>
-    </div>
+
+      <div>
+        <label htmlFor="subject" className="mb-2 block font-semibold text-[var(--felt-ink)]">
+          Subject *
+        </label>
+        <input
+          type="text"
+          id="subject"
+          name="subject"
+          value={formData.subject}
+          onChange={handleChange}
+          required
+          className={inputClasses}
+          placeholder="What can we help you with?"
+        />
+      </div>
+
+      <div>
+        <label htmlFor="message" className="mb-2 block font-semibold text-[var(--felt-ink)]">
+          Message *
+        </label>
+        <textarea
+          id="message"
+          name="message"
+          value={formData.message}
+          onChange={handleChange}
+          required
+          rows={5}
+          className={`${inputClasses} resize-none lg:min-h-[19.5rem]`}
+          placeholder="Tell us more about your pet care needs or any questions you have..."
+        />
+      </div>
+
+      <Button
+        type="submit"
+        variant="feltPrimary"
+        size="felt"
+        className="w-full"
+        disabled={isSubmitting}
+        loading={isSubmitting}
+        loadingText="Sending..."
+        leftIcon={!isSubmitting ? <Send className="w-5 h-5" /> : undefined}
+      >
+        Send Message
+      </Button>
+    </form>
   )
 }
 
 export default function ContactComponent() {
   return (
-    <section id="contact" className="relative w-full overflow-hidden bg-gradient-to-br from-blue-50/50 via-white to-indigo-50/40 py-16 md:py-20 lg:py-24">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,_rgba(59,130,246,0.08),_transparent_48%)]" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_76%,_rgba(99,102,241,0.07),_transparent_48%)]" />
-      
-      <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
-        <motion.div 
-          className="relative z-10"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-100px" }}
-          variants={staggerContainer}
-        >
-          <motion.div
-            variants={fadeInUp}
-            className="mx-auto mb-12 max-w-6xl text-center lg:mb-14"
-          >
-            <h2 className="text-4xl font-black tracking-tight sm:text-5xl md:text-6xl">
-              <span className="bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 bg-clip-text text-transparent">
-                Contact Us
-              </span>
-            </h2>
-            <p className="mx-auto mt-5 max-w-3xl text-lg leading-relaxed text-slate-600 sm:text-xl">
-              Ready to give your pets the care they deserve? Let's start the conversation.
-            </p>
-          </motion.div>
+    <section id="contact" aria-labelledby="contact-title" className="relative isolate w-full scroll-mt-20 overflow-hidden bg-[#e3e9ff]">
+      <FeltSeam from="#fff4d6" thread="#e0a020" />
+      <div className="felt-inner">
+        <FeltHeading id="contact-title" title="Contact Us" lead="Ready to give your pets the care they deserve? Let's start the conversation." color="#7a4be0" light="#cdb9fb" />
 
-          <div className="mx-auto max-w-6xl">
-            <div className="group relative">
-              <div className="absolute -inset-5 rounded-[2.2rem] bg-gradient-to-br from-blue-100/70 via-indigo-100/50 to-sky-100/50 blur-2xl opacity-60 transition-opacity duration-500 group-hover:opacity-80" />
-
-              <div className="relative rounded-[2rem] border border-blue-100/60 bg-white/80 p-6 shadow-[0_28px_70px_-34px_rgba(59,130,246,0.25)] backdrop-blur-xl sm:p-8 lg:p-10">
-                <motion.div className="space-y-7" variants={fadeInUp}>
-                  <div className="rounded-[1.6rem] border border-blue-100/80 bg-gradient-to-br from-white via-blue-50/35 to-indigo-50/40 p-5 sm:p-6">
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      <motion.a
-                        href="mailto:borkinindustries@gmail.com"
-                        className="group flex items-center rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-indigo-50 p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                      >
-                        <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 shadow-lg transition-shadow duration-300 group-hover:shadow-xl">
-                          <Mail className="h-5 w-5 text-white" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-slate-900 transition-colors group-hover:text-blue-700">Email Us</div>
-                          <div className="truncate text-xs text-slate-600">borkinindustries@gmail.com</div>
-                        </div>
-                      </motion.a>
-
-                      <motion.a
-                        href="tel:+13523403659"
-                        className="group flex items-center rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-green-50 p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                      >
-                        <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 shadow-lg transition-shadow duration-300 group-hover:shadow-xl">
-                          <Phone className="h-5 w-5 text-white" />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-slate-900 transition-colors group-hover:text-emerald-700">Call Us</div>
-                          <div className="text-xs text-slate-600">352-340-3659</div>
-                        </div>
-                      </motion.a>
-                    </div>
-                  </div>
-
-                  <div className="border-t border-blue-100/70 pt-6">
-                    <div className="mb-4 flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-violet-600 shadow-lg">
-                        <Send className="h-5 w-5 text-white" />
-                      </div>
-                      <h3 className="text-xl font-bold text-slate-900">Send Us a Message</h3>
-                    </div>
-
-                    <ContactForm />
-                  </div>
-                </motion.div>
-              </div>
-            </div>
+        <div className="mt-12 grid items-start gap-6 lg:mt-14 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
+            <FeltFrame photo={calico} alt="A calico cat stretched out on its back on a patterned rug" felt="#cdb9fb" thread="#7a4be0" tilt={-2} position="50% 0%" className="mb-5 sm:col-span-2 lg:col-span-1" />
+            <a href="mailto:borkinindustries@gmail.com" className="felt-focus block rounded-[1.9rem]">
+              <FeltPanel felt="#dcebff" thread="#a9cbff" className="flex items-center gap-4 p-6">
+                <FeltPatch felt="#a9cbff" thread="#4a72ea"><Mail className="h-6 w-6 text-[#2f55c8]" /></FeltPatch>
+                <span className="min-w-0">
+                  <span className="block text-[var(--felt-ink-soft)]">Email Us</span>
+                  <span className="block break-words text-[1.05rem] font-semibold text-[var(--felt-ink)]">borkinindustries@gmail.com</span>
+                </span>
+              </FeltPanel>
+            </a>
+            <a href="tel:+13523403659" className="felt-focus block rounded-[1.9rem]">
+              <FeltPanel felt="#e2f6e8" thread="#a5dfb8" className="flex h-full items-center gap-4 p-6">
+                <FeltPatch felt="#a5dfb8" thread="#2b8d57"><Phone className="h-6 w-6 text-[#1d6d41]" /></FeltPatch>
+                <span>
+                  <span className="block text-[var(--felt-ink-soft)]">Call Us</span>
+                  <span className="block text-[1.05rem] font-semibold text-[var(--felt-ink)]">352-340-3659</span>
+                </span>
+              </FeltPanel>
+            </a>
           </div>
-        </motion.div>
+
+          <FeltPanel thread="#cdb9fb" className="p-7 sm:p-10">
+            <h3 className="mb-6 text-3xl text-[var(--felt-ink)]">Send Us a Message</h3>
+            <ContactForm />
+          </FeltPanel>
+        </div>
       </div>
     </section>
-  );
+  )
 }

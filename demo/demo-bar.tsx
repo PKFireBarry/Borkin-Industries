@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { usePathname } from 'next/navigation'
 import { HOME, USERS, type ClientStage, type ContractorStage, type Persona, type Who } from './persona'
 import { resetDocs, setPersona } from './store'
 
@@ -35,8 +34,6 @@ function Row<T extends string>({ title, options, current, pick }: { title: strin
 /** The demo's own control: switch person, set how far through setup they are. */
 export function DemoBar({ persona }: { persona: Persona }) {
   const [open, setOpen] = useState(false)
-  // Above the phone tab bar, which only the homepage has.
-  const bottom = usePathname() === '/' ? 'bottom-24 lg:bottom-4' : 'bottom-4'
   const go = async (next: Persona, forget?: string) => {
     if (forget !== undefined) await resetDocs(forget || undefined)
     await setPersona(next)
@@ -44,7 +41,7 @@ export function DemoBar({ persona }: { persona: Persona }) {
   }
   const label = WHO.find(([w]) => w === persona.who)![1]
   return (
-    <div className={`pointer-events-none fixed left-3 z-[100] flex max-w-[calc(100vw-1.5rem)] flex-col items-start gap-2 ${bottom}`}>
+    <div className="pointer-events-none fixed bottom-4 left-3 z-[100] flex max-w-[calc(100vw-1.5rem)] flex-col items-start gap-2">
       {open ? (
         <div className="pointer-events-auto max-h-[60vh] w-80 max-w-full space-y-3 overflow-y-auto rounded-2xl border border-slate-300 bg-white p-4 shadow-2xl">
           <p className="text-xs text-slate-600">Made-up data. Nothing is sent or charged.</p>

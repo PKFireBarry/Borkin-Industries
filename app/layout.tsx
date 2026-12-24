@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { ClerkProvider } from '@clerk/nextjs'
-import { Boogaloo, Bubblegum_Sans, Fredoka, Geist, Geist_Mono, Permanent_Marker } from 'next/font/google'
+import { Bubblegum_Sans, Fredoka, Geist, Geist_Mono, Permanent_Marker } from 'next/font/google'
 import './globals.css'
 import { BanCheck } from '@/components/ban-check'
 import { FirebaseSessionProvider } from '@/components/firebase-session'
@@ -21,12 +21,6 @@ const geistMono = Geist_Mono({
 
 const permanentMarker = Permanent_Marker({
   variable: '--font-home-accent',
-  subsets: ['latin'],
-  weight: ['400'],
-})
-
-const boogaloo = Boogaloo({
-  variable: '--font-home-boogaloo',
   subsets: ['latin'],
   weight: ['400'],
 })
@@ -74,7 +68,7 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-        <body className={`${geistSans.variable} ${geistMono.variable} ${permanentMarker.variable} ${fredoka.variable} ${boogaloo.variable} ${bubblegumSans.variable} antialiased`}>
+        <body className={`${geistSans.variable} ${geistMono.variable} ${permanentMarker.variable} ${fredoka.variable} ${bubblegumSans.variable} antialiased`}>
           <PostHogPageView />
           <PostHogIdentify />
           <FirebaseSessionProvider>
