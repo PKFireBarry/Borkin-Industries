@@ -24,7 +24,7 @@ interface DashboardPageContentProps {
 }
 
 export function DashboardPageShell({ children, className }: DashboardPageShellProps) {
-  return <div className={cn('min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50', className)}>{children}</div>
+  return <div className={cn('app-page min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50', className)}>{children}</div>
 }
 
 export function DashboardPageHeader({
@@ -42,7 +42,7 @@ export function DashboardPageHeader({
     return (
       <section
         className={cn(
-          'rounded-[1.75rem] border border-primary/10 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/60 p-4 shadow-sm sm:p-6',
+          'app-hero rounded-[1.75rem] border border-primary/10 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/60 p-4 shadow-sm sm:p-6',
           surfaceClassName,
           className
         )}

@@ -39,8 +39,7 @@ export default function ContractorApplyLayout({ children }: ContractorApplyLayou
             <div>&copy; {new Date().getFullYear()} Borkin Industries. All rights reserved.</div>
             <div className="flex items-center gap-4">
               <Link href="/terms" className="transition-colors hover:text-slate-900">Terms</Link>
-              <Link href="/privacy" className="transition-colors hover:text-slate-900">Privacy</Link>
-              <Link href="/help" className="transition-colors hover:text-slate-900">Help</Link>
+              <Link href="/#contact" className="transition-colors hover:text-slate-900">Help</Link>
             </div>
           </div>
         </div>

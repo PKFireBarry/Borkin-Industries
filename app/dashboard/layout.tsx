@@ -155,8 +155,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen bg-muted/40 lg:flex lg:flex-row">
-      <div className="lg:hidden fixed inset-x-0 top-0 z-40 flex items-center px-4 pt-4">
+    <div className="app-felt min-h-screen bg-muted/40 lg:flex lg:flex-row">
+      <div className="app-topbar lg:hidden fixed inset-x-0 top-0 z-40 flex items-center gap-3 border-b px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <Button
           variant="outline"
           size="icon"
@@ -166,6 +166,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         >
           <Menu className="h-5 w-5" />
         </Button>
+        <Link href={role === 'contractor' ? '/dashboard/contractor' : '/dashboard'} className="app-wordmark">Borkin</Link>
       </div>
 
       {navItems.length > 0 ? (
@@ -212,6 +213,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    data-nav-active={isActive}
                     className={cn(
                       'flex items-center rounded-[1rem] px-3 py-2.5 text-sm font-medium transition-colors',
                       isActive
@@ -309,6 +311,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                       <li key={item.href}>
                         <Link
                           href={item.href}
+                          data-nav-active={isActive}
                           className={cn(
                             'flex items-center gap-3 rounded-[1rem] px-3 py-3 text-sm font-medium transition-colors',
                             isActive
@@ -353,7 +356,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
       ) : null}
 
-      <main className="min-w-0 flex-1 overflow-x-hidden pt-20 lg:pt-0">
+      <main className="min-w-0 flex-1 overflow-x-hidden pt-[calc(env(safe-area-inset-top)+3.75rem)] lg:pt-0">
         <FirebaseGate>{children}</FirebaseGate>
       </main>
     </div>

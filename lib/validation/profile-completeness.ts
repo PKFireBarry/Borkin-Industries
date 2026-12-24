@@ -71,7 +71,7 @@ export function createProfileValidationError(validation: ProfileValidationResult
   const hasProfileIssues = validation.missingProfile.length > 0
   const hasPaymentIssues = validation.missingPayment
 
-  let type: 'profile' | 'payment' | 'both' = 'profile'
+  let type: 'profile' | 'payment' | 'both' | 'pet' = 'profile'
   let title = ''
   let description = ''
 

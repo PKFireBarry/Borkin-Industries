@@ -94,7 +94,7 @@ export function seed(persona: Persona): Record<string, any> {
     }
   }
   docs['coupons/demo_coupon'] = {
-    id: 'demo_coupon', code: 'DEMO10', type: 'percentage', value: 10, isActive: true, usageCount: 0,
+    id: 'demo_coupon', code: 'DEMO10', name: '10% off', type: 'percentage', value: 10, isActive: true, usageCount: 0,
     contractorId: sitter.id, createdAt: iso(-30), updatedAt: iso(-30), createdBy: USERS.admin.id,
   }
   docs[`admins/${USERS.admin.id}`] = { isAdmin: true, permissions: ['all'] }

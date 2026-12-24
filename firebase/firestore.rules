@@ -83,13 +83,9 @@ service cloud.firestore {
           'contractorCompletedAt', 'review', 'netPayout', 'autoReleased',
           'completionRemindersSent', 'lastReminderSentAt', 'autoReleaseError']);
 
-      // The client edits their booking. They cannot mark it approved or paid.
+      // The client confirms the work was done. Changes to services, dates and money go through the server.
       allow update: if isSelf(resource.data.clientId)
-        && changed().hasOnly(['clientCompleted', 'services', 'paymentAmount', 'baseServiceAmount',
-          'platformFee', 'stripeFee', 'startDate', 'endDate', 'numberOfDays', 'status', 'time',
-          'updatedAt', 'couponCode', 'couponDiscount', 'originalPrice'])
-        && (!changed().hasAny(['status'])
-          || (resource.data.status == 'approved' && request.resource.data.status == 'pending'));
+        && changed().hasOnly(['clientCompleted', 'updatedAt']);
 
       // The contractor accepts or cancels. Money and completion fields are closed.
       allow update: if isSelf(resource.data.contractorId)

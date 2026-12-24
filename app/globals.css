@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./felt.css" layer(components);
+@import "./app-felt.css";
 
 /* The design docs quote example class names; keep Tailwind from compiling them. */
 @source not "../docs";

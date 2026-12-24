@@ -21,7 +21,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
   ]
 
   return (
-    <div className="min-h-screen bg-muted/30">
+    <div className="admin-felt min-h-screen bg-muted/30">
       {/* Top Navigation Bar */}
       <header className="bg-background border-b sticky top-0 z-30">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">

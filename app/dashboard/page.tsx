@@ -259,7 +259,7 @@ function DashboardHomePageContent() {
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50">
       <DashboardPageContent className="space-y-4 pb-12 sm:space-y-5 lg:space-y-7">
-        <Card className="overflow-hidden rounded-[1.75rem] border-primary/10 bg-gradient-to-r from-white via-blue-50/70 to-indigo-50/70 shadow-sm">
+        <Card className="app-hero overflow-hidden rounded-[1.75rem] border-primary/10 bg-gradient-to-r from-white via-blue-50/70 to-indigo-50/70 shadow-sm">
           <CardContent className="p-4 sm:p-6">
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
@@ -287,7 +287,7 @@ function DashboardHomePageContent() {
                 <Badge className="border-blue-200 bg-blue-100 text-[11px] text-blue-700 sm:text-xs">{stats.upcomingBookings} upcoming</Badge>
                 <Badge className="border-green-200 bg-green-100 text-[11px] text-green-700 sm:text-xs">{stats.completedBookings} completed</Badge>
                 <Badge className="border-yellow-200 bg-yellow-100 text-[11px] text-amber-700 sm:text-xs">{stats.activePets} pets</Badge>
-                <Badge className="border-purple-200 bg-purple-100 text-[11px] text-purple-700 sm:text-xs">${stats.totalSpent.toFixed(0)} spent</Badge>
+                <Badge className="border-purple-200 bg-purple-100 text-[11px] text-purple-700 sm:text-xs">${stats.totalSpent.toFixed(2)} spent</Badge>
                 {unreadChats > 0 ? <Badge className="border-slate-200 bg-white text-[11px] text-slate-700 sm:text-xs">{unreadChats} unread chats</Badge> : null}
               </div>
             </div>
@@ -459,7 +459,7 @@ function DashboardHomePageContent() {
                 </CardTitle>
                 {contractorSummary && (
                   <Badge className="hidden border-purple-200 bg-purple-100 text-purple-700 sm:inline-flex">
-                    {contractorSummary.bookingCount} bookings
+                    {contractorSummary.bookingCount} booking{contractorSummary.bookingCount === 1 ? '' : 's'}
                   </Badge>
                 )}
               </div>

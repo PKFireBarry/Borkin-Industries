@@ -31,7 +31,9 @@ const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
 Avatar.displayName = "Avatar"
 
 const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
-  ({ className, alt = "", objectPosition = "center", ...props }, ref) => {
+  ({ className, alt = "", objectPosition = "center", src, onError, ...props }, ref) => {
+    // With no photo, or one that fails to load, leave the initials underneath showing.
+    const [failedSrc, setFailedSrc] = React.useState<typeof src>(undefined)
     const getObjectPositionClass = (position: string) => {
       switch (position) {
         case 'top': return 'object-top'
@@ -47,15 +49,22 @@ const AvatarImage = React.forwardRef<HTMLImageElement, AvatarImageProps>(
       }
     }
 
+    if (!src || failedSrc === src) return null
+
     return (
       <img
         ref={ref}
         className={cn(
-          "aspect-square h-full w-full object-cover",
+          "absolute inset-0 aspect-square h-full w-full object-cover",
           getObjectPositionClass(objectPosition),
           className
         )}
         alt={alt}
+        src={src}
+        onError={(event) => {
+          setFailedSrc(src)
+          onError?.(event)
+        }}
         {...props}
       />
     )

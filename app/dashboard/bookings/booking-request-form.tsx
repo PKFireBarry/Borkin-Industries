@@ -609,6 +609,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     if (selectedServices.length === 0) return setError('Please select at least one service.');
     if (!selectedPets.length) return setError('Please select at least one pet.');
     if (!dateRange.startDate || !dateRange.endDate) return setError('Please select a start and end date.');
+    if (!startTime || !endTime) return setError('Please choose a start and end time.');
 
     const days = calculateDays(dateRange.startDate, dateRange.endDate);
     if (days <= 0) return setError('End date must be after start date, for at least one day.');
@@ -845,7 +846,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     pets: selectedPets.length > 0,
     contractor: !!selectedContractorId,
     services: selectedServices.length > 0,
-    schedule: !!dateRange.startDate && !!dateRange.endDate,
+    schedule: !!dateRange.startDate && !!dateRange.endDate && !!startTime && !!endTime,
     review: hasSummaryReady,
     confirm: hasSummaryReady,
   }
@@ -1355,7 +1356,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                       </div>
                       {appliedCoupon && (
                         <div className="flex justify-between text-xs text-green-600 sm:text-sm">
-                          <span>Coupon Applied ({appliedCoupon.name}):</span>
+                          <span>Coupon Applied ({appliedCoupon.name || appliedCoupon.code}):</span>
                           <span className={calculatedTotalPrice! > originalPrice! ? 'text-red-600' : 'text-green-600'}>
                             {calculatedTotalPrice! > originalPrice! ? '+' : '-'}${Math.abs(originalPrice! - calculatedTotalPrice!).toFixed(2)}
                           </span>
@@ -1439,7 +1440,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-green-800">{appliedCoupon.name}</p>
+                    <p className="text-sm font-semibold text-green-800">{appliedCoupon.name || appliedCoupon.code}</p>
                     <p className="text-xs text-green-600 sm:text-sm">Code: {appliedCoupon.code}</p>
                   </div>
                 </div>

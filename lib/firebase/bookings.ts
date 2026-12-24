@@ -13,23 +13,13 @@ import {
 import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
 import { api, currentUid, inBrowser } from './browser'
 import { validateBookingRequest } from './booking-conflicts'
+import { bookingDays } from '@/lib/booking/pricing'
 
 // Helper function to calculate the number of days
 function calculateNumberOfDays(startDateISO: string, endDateISO: string): number {
-  const start = new Date(startDateISO)
-  const end = new Date(endDateISO)
-
-  // Reset time to midnight to count full days
-  start.setUTCHours(0, 0, 0, 0)
-  end.setUTCHours(0, 0, 0, 0)
-
-  if (end < start) {
-    throw new Error("End date cannot be before start date.")
-  }
-
-  const diffTime = Math.abs(end.getTime() - start.getTime())
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1 // +1 for inclusive days
-  return diffDays
+  const days = bookingDays(startDateISO, endDateISO)
+  if (!days) throw new Error("End date cannot be before start date.")
+  return days
 }
 
 // Fetch the service offering and calculate the amount
@@ -271,12 +261,16 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
     ...(data.originalPrice && { original_price: data.originalPrice.toString() })
   };
 
+  // Only the choices go to the server; it works out the price and returns it.
+  const chosenServices = data.services?.length ? data.services : [{ serviceId: data.serviceType }]
   const stripePayload: any = {
-    amount: paymentAmountInCents, // Total amount client pays
     currency: 'usd',
     customerId: data.stripeCustomerId,
     contractorId: data.contractorId,
-    baseServiceAmount: baseServiceAmountInCents, // Amount contractor receives
+    services: chosenServices.map(service => ({ serviceId: service.serviceId })),
+    startDate: data.startDate,
+    endDate: data.endDate,
+    couponCode: data.couponCode,
     idempotencyKey: `bi_${data.clientId}_${data.contractorId}_${data.startDate}_${data.endDate}_${baseServiceAmountInCents}`,
     metadata: stripeMetadata,
     // The API route /api/stripe/create-payment-intent handles the new fee structure
@@ -296,7 +290,7 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
     console.error("Stripe PaymentIntent creation failed:", errorBody);
     throw new Error(errorBody.error || 'Failed to create payment intent');
   }
-  const { id: paymentIntentId, clientSecret: piClientSecret } = await piResponse.json();
+  const { id: paymentIntentId, clientSecret: piClientSecret, quote } = await piResponse.json();
 
   // Set a default serviceType for backward compatibility if multiple services exist
   const serviceType = data.serviceType || (data.services && data.services.length > 0 ? data.services[0].serviceId : null);
@@ -310,13 +304,13 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
     petIds: data.petIds,
     startDate: data.startDate,
     endDate: data.endDate,
-    services: data.services || [],
+    services: quote.services,
     serviceType: serviceType || "", // Ensure serviceType is never undefined
-    numberOfDays,
-    paymentAmount: paymentAmountInCents / 100, // Total amount client pays
-    baseServiceAmount: baseServiceAmountInCents / 100, // Base service amount contractor receives
-    platformFee: platformFeeInCents / 100,
-    stripeFee: estimatedStripeFeeInCents / 100, // Store estimated Stripe fee
+    numberOfDays: quote.days,
+    paymentAmount: quote.total / 100, // Total amount client pays
+    baseServiceAmount: quote.base / 100, // Base service amount contractor receives
+    platformFee: quote.platformFee / 100,
+    stripeFee: quote.stripeFee / 100, // Store estimated Stripe fee
     paymentIntentId,
     paymentClientSecret: piClientSecret,
     status: 'pending',
@@ -327,9 +321,11 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
     ...(paymentMethodId && { paymentMethodId }),
     ...(data.time && { time: data.time }), // Add time information if provided
     // Add coupon information if provided
-    ...(data.couponCode && { couponCode: data.couponCode }),
-    ...(data.couponDiscount && { couponDiscount: data.couponDiscount }),
-    ...(data.originalPrice && { originalPrice: data.originalPrice }),
+    ...(quote.couponCode && {
+      couponCode: quote.couponCode,
+      couponDiscount: quote.couponDiscount / 100,
+      originalPrice: quote.originalBase / 100,
+    }),
   };
 
   await setDoc(newBookingDocRef, bookingToSave);
@@ -645,139 +641,29 @@ export async function getBookingById(bookingId: string): Promise<Booking | null>
   }
 }
 
-/**
- * Update the services for a pending booking and update the Stripe PaymentIntent
- */
-export async function updateBookingServices({ bookingId, newServices, userId, newStartDate, newEndDate, newEndTime, couponCode, couponDiscount, originalPrice }: {
+/** The price an edit would come to, from the server, without saving it. */
+export async function quoteBookingUpdate(input: {
   bookingId: string,
   newServices: BookingService[],
-  userId: string,
+  newStartDate?: string,
+  newEndDate?: string,
+  couponCode?: string | null,
+}): Promise<{ total: number; base: number; originalBase: number; platformFee: number; stripeFee: number; couponDiscount: number; days: number }> {
+  const { quote } = await api<{ quote: any }>('/api/bookings/update-services', { ...input, preview: true })
+  return quote
+}
+
+/**
+ * Changes a booking's services or dates. The server checks who is asking,
+ * works out the new price and moves the card hold to match.
+ */
+export async function updateBookingServices({ bookingId, newServices, newStartDate, newEndDate, newEndTime, couponCode }: {
+  bookingId: string,
+  newServices: BookingService[],
   newStartDate?: string,
   newEndDate?: string,
   newEndTime?: string,
-  couponCode?: string,
-  couponDiscount?: number,
-  originalPrice?: number,
+  couponCode?: string | null,
 }): Promise<Booking & { paymentRequiresAction?: boolean; paymentClientSecret?: string; statusReverted?: boolean }> {
-  // Fetch the booking
-  const bookingRef = doc(db, 'bookings', bookingId)
-  const bookingSnap = await getDoc(bookingRef)
-  if (!bookingSnap.exists()) throw new Error('Booking not found')
-  const booking = bookingSnap.data() as Booking
-
-  // Only allow if not completed or cancelled
-  if (booking.status === 'completed' || booking.status === 'cancelled') throw new Error('Cannot edit completed or cancelled bookings')
-  if (booking.clientId !== userId) throw new Error('You do not have permission to edit this booking')
-
-  // For approved bookings, enforce 48-hour edit restriction
-  if (booking.status === 'approved') {
-    const bookingStartDate = new Date(booking.startDate)
-    const now = new Date()
-    const hoursUntilBooking = (bookingStartDate.getTime() - now.getTime()) / (1000 * 60 * 60)
-    if (hoursUntilBooking < 48) {
-      throw new Error('Approved bookings can only be edited up to 48 hours before the scheduled start date')
-    }
-  }
-
-  // Use new dates if provided, else current (start date can now be changed)
-  const startDate = newStartDate || booking.startDate
-  const endDate = newEndDate || booking.endDate
-  const endTime = newEndTime || booking.time?.endTime
-
-  // Validate end date
-  if (new Date(endDate) < new Date(startDate)) {
-    throw new Error('End date cannot be before start date')
-  }
-  
-  // Ensure end date is not in the past (at least today)
-  const today = new Date()
-  today.setHours(0, 0, 0, 0) // Reset to start of day for comparison
-  const endDateOnly = new Date(endDate)
-  endDateOnly.setHours(0, 0, 0, 0) // Reset to start of day for comparison
-  
-  if (endDateOnly < today) {
-    throw new Error('End date cannot be in the past')
-  }
-
-  // Only allow service changes if pending
-  let servicesToSave = booking.services
-  if (booking.status === 'pending') {
-    servicesToSave = newServices
-  }
-
-  // Recalculate totals with new fee structure
-  const numberOfDays = calculateNumberOfDays(startDate, endDate)
-  let newBaseServiceAmount = 0 // Base service amount contractor receives
-  servicesToSave.forEach(service => {
-    if (service.paymentType === 'one_time') {
-      newBaseServiceAmount += service.price
-    } else {
-      newBaseServiceAmount += service.price * numberOfDays
-    }
-  })
-  if (newBaseServiceAmount <= 0) throw new Error('Service amount must be greater than zero')
-  
-  // Apply coupon discount if provided
-  let finalBaseServiceAmount = newBaseServiceAmount
-  if (couponCode && originalPrice && couponDiscount) {
-    // Calculate the discount amount based on the original price and coupon discount
-    const originalPriceInCents = originalPrice * 100
-    const discountAmountInCents = originalPriceInCents - (newBaseServiceAmount * (originalPrice / (originalPrice + couponDiscount)))
-    finalBaseServiceAmount = Math.max(0, newBaseServiceAmount - discountAmountInCents)
-  }
-  
-  // Calculate fees based on final base service amount (after coupon discount)
-  const newPlatformFee = calculatePlatformFee(finalBaseServiceAmount)
-  const newEstimatedStripeFee = calculateStripeFee(finalBaseServiceAmount)
-  
-  // Total amount client pays (final base + platform fee + stripe fee)
-  const newTotal = finalBaseServiceAmount + newPlatformFee + newEstimatedStripeFee
-
-  // Check if dates have changed and if status needs to be reverted for approved bookings
-  const datesChanged = startDate !== booking.startDate || endDate !== booking.endDate
-  let statusReverted = false
-  let newStatus = booking.status
-
-  if (datesChanged && booking.status === 'approved') {
-    // Revert status to pending for re-approval
-    newStatus = 'pending'
-    statusReverted = true
-
-    if (inBrowser()) {
-      await api('/api/calendar/release', { bookingId })
-    } else if (booking.time?.startTime && booking.time?.endTime) {
-      await removeGigTimeFromContractorCalendar(
-        booking.contractorId,
-        booking.startDate,
-        booking.endDate,
-        { startTime: booking.time.startTime, endTime: booking.time.endTime }
-      )
-    } else {
-      await removeGigDatesFromContractorCalendar(booking.contractorId, booking.startDate, booking.endDate)
-    }
-  }
-
-  await updateDoc(bookingRef, {
-    services: servicesToSave,
-    paymentAmount: newTotal / 100, // Total amount client pays
-    baseServiceAmount: finalBaseServiceAmount / 100, // Base service amount contractor receives
-    platformFee: newPlatformFee / 100,
-    stripeFee: newEstimatedStripeFee / 100, // Store estimated Stripe fee
-    startDate,
-    endDate,
-    numberOfDays,
-    status: newStatus,
-    time: {
-      ...(booking.time || {}),
-      endTime,
-    },
-    updatedAt: new Date().toISOString(),
-    // Add coupon information if provided
-    ...(couponCode && { couponCode }),
-    ...(couponDiscount && { couponDiscount }),
-    ...(originalPrice && { originalPrice }),
-  })
-
-  const updatedSnap = await getDoc(bookingRef)
-  return { ...(updatedSnap.data() as Booking), id: updatedSnap.id, statusReverted }
-} 
+  return api('/api/bookings/update-services', { bookingId, newServices, newStartDate, newEndDate, newEndTime, couponCode })
+}

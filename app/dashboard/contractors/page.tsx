@@ -229,7 +229,7 @@ function ContractorsPageContent() {
         <DashboardPageHeader
           variant="summary"
           title="Find your next pet care professional"
-          description="Connect with trusted, experienced pet care specialists in your area. From daily walks to specialized care, find the right fit for your pets without digging through oversized cards."
+          description="Connect with trusted, experienced pet care specialists in your area. From daily walks to specialized care, find the right fit for your pets."
           eyebrow={
             <>
               <Badge className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary hover:bg-primary/10">

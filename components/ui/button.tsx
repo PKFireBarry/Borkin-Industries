@@ -81,6 +81,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     return (
       <Comp
+        data-variant={variant ?? 'default'}
+        data-size={size ?? 'default'}
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={asChild ? undefined : disabled || loading}

@@ -5,7 +5,7 @@ import Stripe from 'stripe'
 import { db } from '@/firebase'
 import { doc, getDoc } from 'firebase/firestore'
 import type { Contractor } from '@/types/contractor'
-import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
+import { quoteBooking, QuoteError } from '@/lib/booking/quote.server'
 import { ensureServerSession } from '@/lib/firebase/server-session'
 import { bookingBlocker } from '@/lib/booking/readiness'
 
@@ -17,9 +17,10 @@ export async function POST(req: NextRequest) {
   if (!caller) return unauthorized()
 
   const body = await req.json()
-  const { amount, currency, customerId, paymentMethodId, contractorId, baseServiceAmount, idempotencyKey } = body
-  if (!amount || !currency || !customerId || !contractorId) {
-    console.error('[stripe] Missing required fields:', { amount, currency, customerId, contractorId })
+  // The browser says what was chosen. What it costs is worked out here.
+  const { currency, customerId, paymentMethodId, contractorId, services, startDate, endDate, couponCode, idempotencyKey } = body
+  if (!currency || !customerId || !contractorId || !Array.isArray(services) || !startDate || !endDate) {
+    console.error('[stripe] Missing required fields:', { currency, customerId, contractorId })
     return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
   }
   if (!caller.isAdmin && !(await ownsCustomer(stripe, caller.userId, customerId))) return forbidden()
@@ -45,27 +46,23 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "The contractor's payout account could not be verified" }, { status: 400 })
     }
 
-    // New fee structure: client pays fees, contractor receives full service amount
-    let transferAmount: number;
-    let platformFeeAmount: number;
-    let estimatedStripeFee: number;
-    
-    if (baseServiceAmount) {
-      // New fee structure: contractor receives the full base service amount
-      transferAmount = baseServiceAmount;
-      platformFeeAmount = calculatePlatformFee(baseServiceAmount);
-      estimatedStripeFee = calculateStripeFee(baseServiceAmount);
-    } else {
-      // Legacy fee structure: deduct fees from total amount
-      platformFeeAmount = calculatePlatformFee(amount);
-      estimatedStripeFee = calculateStripeFee(amount);
-      transferAmount = amount - platformFeeAmount - estimatedStripeFee;
+    let quote
+    try {
+      quote = await quoteBooking({
+        contractorId,
+        serviceIds: services.map((s: { serviceId?: string }) => s?.serviceId || ''),
+        startDate,
+        endDate,
+        couponCode,
+      })
+    } catch (error) {
+      if (error instanceof QuoteError) return NextResponse.json({ error: error.message }, { status: 400 })
+      throw error
     }
-    
-    // Ensure transfer amount is positive
-    if (transferAmount <= 0) {
-      return NextResponse.json({ error: 'Transfer amount would be negative after fees' }, { status: 400 })
-    }
+    const amount = quote.total
+    const transferAmount = quote.base
+    const platformFeeAmount = quote.platformFee
+    const estimatedStripeFee = quote.stripeFee
 
     const transferData = { 
       destination: contractor.stripeAccountId,
@@ -93,8 +90,8 @@ export async function POST(req: NextRequest) {
         estimatedStripeFee: estimatedStripeFee.toString(),
         transferAmount: transferAmount.toString()
       },
-    }, idempotencyKey ? { idempotencyKey } : undefined)
-    return NextResponse.json({ id: paymentIntent.id, clientSecret: paymentIntent.client_secret })
+    }, idempotencyKey ? { idempotencyKey: `${idempotencyKey}_${amount}` } : undefined)
+    return NextResponse.json({ id: paymentIntent.id, clientSecret: paymentIntent.client_secret, quote })
   } catch (err) {
     console.error('Failed to create PaymentIntent:', err)
     return NextResponse.json({ error: 'Stripe error' }, { status: 500 })

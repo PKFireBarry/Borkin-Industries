@@ -2,7 +2,7 @@ import type { Booking } from '@/types/booking'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
-import { removeBooking, getBookingsForClient, setClientCompleted, saveBookingReview, updateBookingServices } from '@/lib/firebase/bookings'
+import { removeBooking, getBookingsForClient, setClientCompleted, saveBookingReview, updateBookingServices, quoteBookingUpdate } from '@/lib/firebase/bookings'
 
 import { useUser } from '@clerk/nextjs'
 import { getAllContractors, getContractorServiceOfferings, getContractorProfile } from '@/lib/firebase/contractors'
@@ -40,6 +40,8 @@ interface BookingListProps {
   initialBookingId?: string | null
   emailAction?: string | null
   activeTab: BookingTab
+  /** Tells the page how many bookings are left after one is removed. */
+  onCountChange?: (count: number) => void
 }
 
 // Local type for payment methods
@@ -259,7 +261,7 @@ function PaymentReauthForm({ clientSecret, onSuccess, onError }: { clientSecret:
   );
 }
 
-export function BookingList({ bookings: initialBookings, onNewBooking, initialBookingId, emailAction, activeTab }: BookingListProps) {
+export function BookingList({ bookings: initialBookings, onNewBooking, initialBookingId, emailAction, activeTab, onCountChange }: BookingListProps) {
   const { user } = useUser()
   const [bookings, setBookings] = useState<ExtendedBooking[]>(initialBookings as ExtendedBooking[])
   const [activeDesktopPage, setActiveDesktopPage] = useState(1)
@@ -291,6 +293,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   const [editEndTime, setEditEndTime] = useState<string | null>(null)
   const [editNumDays, setEditNumDays] = useState<number>(1)
   const [editTotal, setEditTotal] = useState<number>(0)
+  // What the card would be charged after the edit, as the server works it out.
+  const [editQuote, setEditQuote] = useState<Awaited<ReturnType<typeof quoteBookingUpdate>> | null>(null)
+  const [editQuoteError, setEditQuoteError] = useState<string | null>(null)
   const [platformServices, setPlatformServices] = useState<PlatformService[]>([])
 
   // Coupon state for edit services modal
@@ -318,6 +323,11 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   useEffect(() => {
     setBookings(initialBookings as ExtendedBooking[])
   }, [initialBookings])
+
+  useEffect(() => {
+    onCountChange?.(bookings.length)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookings.length])
 
   useEffect(() => {
     if (!emailAction || handledEmailAction === emailAction) return
@@ -589,6 +599,27 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
     setEditNumDays(numDays)
     setEditTotal(calcEditTotal(editServices, numDays))
   }, [editStartDate, editEndDate, editEndTime, editServices])
+
+  useEffect(() => {
+    const booking = editServicesModal.booking
+    setEditQuote(null)
+    setEditQuoteError(null)
+    if (!editServicesModal.open || !booking || !editStartDate || !editEndDate || !editServices.length) return
+    let current = true
+    const timer = setTimeout(() => {
+      quoteBookingUpdate({
+        bookingId: booking.id,
+        newServices: editServices,
+        newStartDate: editStartDate,
+        newEndDate: editEndDate,
+        couponCode: editAppliedCoupon ? editAppliedCoupon.code : null,
+      })
+        .then((quote) => { if (current) setEditQuote(quote) })
+        .catch((error) => { if (current) setEditQuoteError(error instanceof Error ? error.message : 'Could not work out the new price.') })
+    }, 300)
+    return () => { current = false; clearTimeout(timer) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editServicesModal.open, editModalBookingId, editStartDate, editEndDate, editServices, editAppliedCoupon?.code])
 
   useEffect(() => {
     async function fetchPlatformServices() {
@@ -1143,16 +1174,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
       const updated = await updateBookingServices({
         bookingId: editServicesModal.booking.id,
         newServices: editServices,
-        userId: user.id,
         newStartDate: editStartDate,
         newEndDate: editEndDate,
         newEndTime: editEndTime,
-        // Add coupon information if present
-        ...(editAppliedCoupon && editOriginalPrice && {
-          couponCode: editAppliedCoupon.code,
-          couponDiscount: editOriginalPrice - (editTotal / 100),
-          originalPrice: editOriginalPrice
-        })
+        couponCode: editAppliedCoupon ? editAppliedCoupon.code : null,
       })
 
       // Send notification if services or dates were changed
@@ -2093,8 +2118,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                   <span className="text-sm font-bold text-blue-800">{editNumDays} day{editNumDays !== 1 ? 's' : ''}</span>
                                 </div>
                                 <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
-                                  <span className="text-sm font-medium text-slate-700">Updated Total</span>
-                                  <span className="text-base font-bold text-blue-900">${(editTotal / 100).toFixed(2)}</span>
+                                  <span className="text-sm font-medium text-slate-700">Updated total, with fees</span>
+                                  <span className="text-base font-bold text-blue-900">{editQuote ? `$${(editQuote.total / 100).toFixed(2)}` : editQuoteError ? '—' : 'Working it out…'}</span>
                                 </div>
                               </div>
                             </div>
@@ -2179,21 +2204,28 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               <span className="text-sm font-medium text-slate-700">Duration</span>
                               <span className="text-sm font-bold text-blue-800">{editNumDays} day{editNumDays !== 1 ? 's' : ''}</span>
                             </div>
-                            {editAppliedCoupon && editOriginalPrice ? (
+                            {editAppliedCoupon && editQuote ? (
                               <div className="flex justify-between rounded-xl border border-green-200 bg-green-50 px-3 py-2">
                                 <span className="text-sm font-medium text-green-700">Original Price</span>
-                                <span className="text-sm font-bold text-green-800 line-through">${editOriginalPrice.toFixed(2)}</span>
+                                <span className="text-sm font-bold text-green-800 line-through">${(editQuote.originalBase / 100).toFixed(2)}</span>
                               </div>
                             ) : null}
-                            {editAppliedCoupon ? (
+                            {editAppliedCoupon && editQuote ? (
                               <div className="flex justify-between rounded-xl border border-green-200 bg-green-50 px-3 py-2">
                                 <span className="text-sm font-medium text-green-700">Coupon Discount</span>
-                                <span className="text-sm font-bold text-green-800">-${(editOriginalPrice! - (editTotal / 100)).toFixed(2)}</span>
+                                <span className="text-sm font-bold text-green-800">-${(editQuote.couponDiscount / 100).toFixed(2)}</span>
                               </div>
                             ) : null}
+                            {editQuote ? (
+                              <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
+                                <span className="text-sm font-medium text-slate-700">Platform and card fees</span>
+                                <span className="text-sm font-bold text-blue-800">${((editQuote.total - editQuote.base) / 100).toFixed(2)}</span>
+                              </div>
+                            ) : null}
+                            {editQuoteError ? <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{editQuoteError}</p> : null}
                             <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
-                              <span className="text-sm font-medium text-slate-700">Updated Total</span>
-                              <span className="text-base font-bold text-blue-900">${(editTotal / 100).toFixed(2)}</span>
+                              <span className="text-sm font-medium text-slate-700">Updated total, with fees</span>
+                              <span className="text-base font-bold text-blue-900">{editQuote ? `$${(editQuote.total / 100).toFixed(2)}` : editQuoteError ? '—' : 'Working it out…'}</span>
                             </div>
                           </div>
                         </div>

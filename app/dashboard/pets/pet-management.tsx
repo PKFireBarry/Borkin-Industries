@@ -344,7 +344,7 @@ function PetFormModal({
         <SectionHeader
           icon={<StepIcon className="h-4 w-4" />}
           title={`Confirm ${mode === 'add' ? 'new pet' : 'pet updates'}`}
-          description="Review everything before you save. This final card prevents accidental submission."
+          description="Check the details, then save."
           iconWrapClassName="bg-amber-100 text-amber-700"
           iconContainerClassName="h-10 w-10"
           align="start"
@@ -887,7 +887,7 @@ export function PetManagement({ initialPets = [] }: PetManagementProps) {
             <ModalHeader
               eyebrow="Pet profile"
               title="Remove pet"
-              description="This uses the same mobile shell so removal stays consistent with add and edit flows."
+              description="Take this pet off your account."
               titleId="removePetTitle"
               onClose={() => setIsRemoveOpen(false)}
               closeAriaLabel="Close remove pet modal"

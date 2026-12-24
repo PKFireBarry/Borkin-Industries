@@ -4,7 +4,8 @@ import { isAdmin } from '@/lib/auth/role-helpers'
 import { db } from '@/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import Stripe from 'stripe'
-import { calculateClientFeeBreakdown, calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
+import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
+import { bookingDays, priceWithFees, serviceTotal } from '@/lib/booking/pricing'
 import { sendAdminPriceUpdatedNotifications } from '@/lib/email/notifications'
 import type { Booking } from '@/types/booking'
 import type { Client } from '@/types/client'
@@ -57,10 +58,16 @@ export async function PATCH(
     // Save previous services for email diff
     const previousServices = booking.services || []
 
-    // Recalculate fees: service prices are in cents, convert to dollars for fee calc
-    const baseServiceAmountCents = services.reduce((sum, s) => sum + s.price, 0)
-    const baseServiceAmountDollars = baseServiceAmountCents / 100
-    const fees = calculateClientFeeBreakdown(baseServiceAmountDollars)
+    // Recalculate fees: service prices are in cents. A daily service counts every day.
+    const days = booking.numberOfDays || bookingDays(booking.startDate, booking.endDate) || 1
+    const baseServiceAmountCents = serviceTotal(services, days)
+    const priced = priceWithFees(baseServiceAmountCents)
+    const fees = {
+      totalAmount: priced.total / 100,
+      baseAmount: priced.base / 100,
+      platformFee: priced.platformFee / 100,
+      stripeFee: priced.stripeFee / 100,
+    }
 
     // Update Firestore
     await updateDoc(bookingRef, {
@@ -84,6 +91,7 @@ export async function PATCH(
       if (updatableStatuses.includes(paymentIntent.status)) {
         await stripe.paymentIntents.update(booking.paymentIntentId, {
           amount: newAmountCents,
+          transfer_data: { amount: baseServiceAmountCents },
           metadata: {
             ...paymentIntent.metadata,
             platformFee: platformFeeCents.toString(),

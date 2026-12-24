@@ -1,0 +1,168 @@
+/* Felt look for the signed-in app: the homepage's colors, type and stitching, used
+   sparingly so the screens stay easy to use. Admin gets only the type and fixes.
+   Unlayered on purpose, so these win over utility classes. */
+
+/* ---------- page, type ---------- */
+.app-felt,
+body:has(.app-felt) [role='dialog'],
+body:has(.app-felt) [role='alertdialog'] {
+  --app-line: #ddd3fb;
+  --app-edge: #cbbcf4;
+  font-family: var(--font-home-body), var(--font-geist-sans), sans-serif;
+  color: var(--felt-ink);
+}
+
+.app-felt .app-page {
+  background-color: var(--felt-white);
+  background-image: url('/felt/fibers.webp');
+  background-size: 256px 256px;
+}
+
+.app-felt :is(h1, h2, h3),
+body:has(.app-felt) [role='dialog'] :is(h1, h2, h3) {
+  font-family: var(--font-home-display), var(--font-home-body), sans-serif;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--felt-ink);
+}
+
+/* Headings that sit on a colored or dark panel keep their own color. */
+.app-felt [class*='text-white'] :is(h1, h2, h3),
+.app-felt :is(h1, h2, h3)[class*='text-white'],
+body:has(.app-felt) [role='dialog'] :is(h1, h2, h3)[class*='text-white'] {
+  color: inherit;
+}
+
+.app-felt .app-topbar {
+  background-color: var(--felt-white);
+  border-color: var(--app-line);
+}
+
+.app-felt .app-wordmark {
+  font-family: var(--font-home-display), sans-serif;
+  font-size: 1.5rem;
+  color: var(--felt-ink);
+}
+
+/* ---------- cards ---------- */
+.app-felt main :is([data-slot='card'], div[class*='rounded-[1.'][class*='shadow'][class*='border'], div[class*='rounded-3xl'][class*='shadow'], a[class*='rounded-[1.'][class*='shadow']) {
+  border-color: var(--app-line);
+  box-shadow: 0 3px 0 var(--app-edge), 0 18px 30px -24px rgba(58, 45, 125, 0.45);
+}
+
+/* The page header: a felt piece with one running stitch. */
+.app-felt .app-hero {
+  position: relative;
+  border-color: transparent;
+  background-color: var(--felt-lilac);
+  background-image: url('/felt/fibers.webp');
+  background-size: 256px 256px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 0 var(--app-edge), 0 22px 36px -26px rgba(58, 45, 125, 0.45);
+}
+
+.app-felt .app-hero::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 1.5px dashed var(--felt-lilac-mid);
+  border-radius: 1.35rem;
+  pointer-events: none;
+}
+
+/* ---------- buttons ---------- */
+body:has(.app-felt) :is(button, a)[data-variant]:is([data-variant='default'], [data-variant='petCta'], [data-variant='petPrimary'], [data-variant='destructive']):not([class*='bg-red-50']):not([class*='bg-white']) {
+  --press: #33509f;
+  background-color: var(--felt-blue);
+  background-image: none;
+  color: #fff;
+  border: 0;
+  box-shadow: 0 4px 0 var(--press), 0 14px 20px -14px rgba(58, 45, 125, 0.7);
+  outline: 1.5px dashed rgba(255, 255, 255, 0.65);
+  outline-offset: -5px;
+  font-weight: 600;
+}
+
+body:has(.app-felt) :is(button, a)[data-variant='destructive']:not([class*='bg-red-50']) {
+  --press: #a52458;
+  background-color: #d63a70;
+}
+
+body:has(.app-felt) :is(button, a)[data-variant]:is([data-variant='outline'], [data-variant='petSoft'], [data-variant='secondary']) {
+  border: 1px solid var(--app-line);
+  box-shadow: 0 3px 0 var(--app-edge);
+}
+
+body:has(.app-felt) :is(button, a)[data-variant]:not([data-variant='ghost']):active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--press, var(--app-edge));
+}
+
+body:has(.app-felt) :is(button, a)[data-variant]:focus-visible {
+  outline: 3px solid var(--felt-purple);
+  outline-offset: 3px;
+}
+
+/* ---------- navigation and tabs ---------- */
+.app-felt nav [aria-current='page'],
+.app-felt [data-nav-active='true'] {
+  background-color: var(--felt-purple);
+  color: #fff;
+}
+
+body:has(.app-felt) [data-slot='tabs-trigger'][data-state='active'] {
+  background-color: var(--felt-ink);
+  color: #fff;
+}
+
+/* ---------- touch: nothing smaller than a fingertip ---------- */
+@media (pointer: coarse) {
+  body:has(.app-felt) :is(button, a)[data-size],
+  body:has(.app-felt) [role='tab'],
+  body:has(.admin-felt) :is(button, a)[data-size],
+  body:has(.admin-felt) [role='tab'] {
+    min-height: 44px;
+  }
+
+  body:has(.app-felt) :is(button, a)[data-size='icon'],
+  body:has(.admin-felt) :is(button, a)[data-size='icon'] {
+    min-width: 44px;
+  }
+
+  body:has(.app-felt) [data-slot='tabs-list'],
+  body:has(.admin-felt) [data-slot='tabs-list'] {
+    height: auto;
+  }
+}
+
+/* Stacked popup buttons were collapsing to a sliver: flex-1 in a column has no height. */
+@media (max-width: 639px) {
+  body:has(.app-felt) .flex-col > :is(button, a).flex-1,
+  body:has(.admin-felt) .flex-col > :is(button, a).flex-1 {
+    flex: none;
+  }
+}
+
+/* ---------- admin: same type, no decoration ---------- */
+.admin-felt {
+  font-family: var(--font-home-body), var(--font-geist-sans), sans-serif;
+}
+
+/* A swipe row with a single card fills the width instead of hanging off the edge. */
+@media (max-width: 639px) {
+  .app-felt [class*='pl-[12vw]']:has(> :only-child) {
+    padding-inline: 0;
+  }
+
+  .app-felt [class*='pl-[12vw]'] > :only-child {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .app-felt [aria-label='Back to messages'] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
