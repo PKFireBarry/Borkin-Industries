@@ -166,6 +166,8 @@ export async function sendCompletionReminderEmail(
     console.log('Completion reminder email sent successfully')
   } catch (error) {
     console.error('Error sending completion reminder email:', error)
+    // The release waits for a delivered reminder, so a failed one must not count.
+    throw error
   }
 }
 

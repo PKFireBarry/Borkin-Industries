@@ -58,6 +58,9 @@ export interface Booking {
   completionRemindersSent?: number
   lastReminderSentAt?: string | null
   autoReleased?: boolean
+  // Set when the automatic release failed, so it is not tried again
+  autoReleaseError?: string
+  autoReleaseFailedAt?: string
 
   // Remove old single 'date' field if it's fully deprecated
   // date?: string; // Keep if some old bookings might still have it and need handling

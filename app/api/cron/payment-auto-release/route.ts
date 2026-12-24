@@ -1,17 +1,14 @@
 import { doc, updateDoc } from 'firebase/firestore'
 import { NextRequest, NextResponse } from 'next/server'
+import Stripe from 'stripe'
 import { db } from '@/firebase'
-import { sendPaymentFailureNotification } from '@/lib/email/notifications'
 import { getAllBookings } from '@/lib/firebase/bookings'
-import { getClientProfile } from '@/lib/firebase/client'
-import { getContractorProfile } from '@/lib/firebase/contractors'
-import { getAllPlatformServices } from '@/lib/firebase/services'
 import { sendBookingCompletionReminder } from '@/lib/notifications/completion-reminders'
+import { checkPayment, decideAutoRelease, readStartDate } from '@/lib/payments/auto-release'
 import { captureBookingPayment } from '@/lib/stripe/capture-booking-payment'
 import { ensureServerSession } from '@/lib/firebase/server-session'
 
-const REMINDER_INTERVAL_MS = 24 * 60 * 60 * 1000
-const AUTO_RELEASE_INTERVAL_MS = 48 * 60 * 60 * 1000
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 function isAuthorizedCronRequest(request: NextRequest) {
   const authHeader = request.headers.get('authorization')
@@ -24,6 +21,10 @@ function isAuthorizedCronRequest(request: NextRequest) {
   return authHeader === `Bearer ${expected}`
 }
 
+function errorText(error: unknown) {
+  return error instanceof Error ? error.message : 'unknown-error'
+}
+
 export async function GET(request: NextRequest) {
   await ensureServerSession()
   if (!isAuthorizedCronRequest(request)) {
@@ -31,12 +32,17 @@ export async function GET(request: NextRequest) {
   }
 
   const now = Date.now()
+  const startAt = readStartDate(process.env.AUTO_RELEASE_FROM)
+  // ?preview=1 lists what would happen and changes nothing.
+  const preview = startAt === null || request.nextUrl.searchParams.get('preview') === '1'
   const summary = {
+    mode: startAt === null ? 'off' : preview ? 'preview' : 'on',
     scanned: 0,
     remindersSent: 0,
     autoReleased: 0,
     skipped: 0,
     failures: [] as Array<{ bookingId: string; reason: string }>,
+    bookings: [] as Array<Record<string, unknown>>,
   }
 
   try {
@@ -51,32 +57,30 @@ export async function GET(request: NextRequest) {
     summary.scanned = eligibleBookings.length
 
     for (const booking of eligibleBookings) {
-      const referenceTimestamp = booking.contractorCompletedAt || booking.updatedAt
-      const completedAt = new Date(referenceTimestamp).getTime()
-
-      if (Number.isNaN(completedAt)) {
-        summary.failures.push({ bookingId: booking.id, reason: 'invalid-completion-timestamp' })
-        continue
+      const decision = decideAutoRelease(booking, now, startAt)
+      // IDs, amounts and dates only, so the log holds nothing about the client.
+      const entry: Record<string, unknown> = {
+        bookingId: booking.id,
+        amount: booking.paymentAmount,
+        markedDone: booking.contractorCompletedAt || null,
+        serviceEnd: booking.endDate,
+        action: decision.action,
+        ...(decision.action === 'hold' && { reason: decision.reason }),
       }
-
-      const elapsedMs = now - completedAt
+      summary.bookings.push(entry)
 
       try {
-        if (elapsedMs >= AUTO_RELEASE_INTERVAL_MS) {
-          await captureBookingPayment(booking.paymentIntentId, booking.id)
-          await updateDoc(doc(db, 'bookings', booking.id), {
-            autoReleased: true,
-            updatedAt: new Date().toISOString(),
-          })
-          summary.autoReleased += 1
+        if (preview) {
+          const payment = await stripe.paymentIntents.retrieve(booking.paymentIntentId)
+          entry.stripeStatus = payment.status
+          entry.stripeAmount = payment.amount / 100
           continue
         }
 
-        const remindersSent = booking.completionRemindersSent || 0
-        if (elapsedMs >= REMINDER_INTERVAL_MS && remindersSent < 2) {
+        if (decision.action === 'remind') {
           const reminderResult = await sendBookingCompletionReminder({
             bookingId: booking.id,
-            reminderNumber: remindersSent + 1,
+            reminderNumber: decision.reminderNumber,
           })
 
           if (reminderResult.ok) {
@@ -87,25 +91,45 @@ export async function GET(request: NextRequest) {
           continue
         }
 
-        summary.skipped += 1
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : 'unknown-error'
-        summary.failures.push({ bookingId: booking.id, reason })
+        if (decision.action !== 'release') {
+          summary.skipped += 1
+          continue
+        }
+
+        const payment = await stripe.paymentIntents.retrieve(booking.paymentIntentId)
+        const problem = checkPayment(booking, payment)
+        if (problem) {
+          entry.action = 'hold'
+          entry.reason = problem
+          summary.skipped += 1
+          continue
+        }
 
         try {
-          const [client, contractor, services] = await Promise.all([
-            getClientProfile(booking.clientId),
-            getContractorProfile(booking.contractorId),
-            getAllPlatformServices(),
-          ])
-          if (client?.email && contractor) {
-            await sendPaymentFailureNotification(booking, client, contractor, services, reason)
-          }
-        } catch (notificationError) {
-          console.error('Failed to send payment failure notification during auto-release:', notificationError)
+          await captureBookingPayment(booking.paymentIntentId, booking.id)
+        } catch (error) {
+          // One try only. Retrying every day would hit the same card again and again.
+          await updateDoc(doc(db, 'bookings', booking.id), {
+            autoReleaseError: errorText(error),
+            autoReleaseFailedAt: new Date().toISOString(),
+          })
+          throw error
         }
+        await updateDoc(doc(db, 'bookings', booking.id), {
+          autoReleased: true,
+          updatedAt: new Date().toISOString(),
+        })
+        summary.autoReleased += 1
+      } catch (error) {
+        const reason = errorText(error)
+        console.error(`[auto-release] ${booking.id}: ${reason}`)
+        summary.failures.push({ bookingId: booking.id, reason })
       }
     }
+
+    // Vercel > Logs shows this after a run.
+    console.log(`[auto-release] mode=${summary.mode} scanned=${summary.scanned} released=${summary.autoReleased} reminded=${summary.remindersSent}`)
+    for (const entry of summary.bookings) console.log(`[auto-release] ${JSON.stringify(entry)}`)
 
     return NextResponse.json({ success: true, summary })
   } catch (error) {

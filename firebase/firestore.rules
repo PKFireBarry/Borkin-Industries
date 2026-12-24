@@ -67,7 +67,8 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.paymentStatus == 'pending'
         && !request.resource.data.keys().hasAny(['clientCompleted', 'contractorCompleted',
-          'contractorCompletedAt', 'review', 'netPayout', 'autoReleased']);
+          'contractorCompletedAt', 'review', 'netPayout', 'autoReleased',
+          'completionRemindersSent', 'lastReminderSentAt', 'autoReleaseError']);
 
       // The client edits their booking. They cannot mark it approved or paid.
       allow update: if isSelf(resource.data.clientId)
