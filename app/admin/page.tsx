@@ -65,6 +65,12 @@ export default async function AdminDashboardPage() {
     return sum
   }, 0)
 
+  // Most of what owners pay is the sitter's money; the business keeps the platform fee.
+  const platformFees = bookings.reduce(
+    (sum: number, booking: any) => (booking.paymentStatus === 'paid' ? sum + (booking.platformFee || 0) : sum),
+    0
+  )
+
   const activeContractors = contractors.filter((contractor: any) => 
     contractor.application?.status === 'approved'
   ).length
@@ -73,8 +79,8 @@ export default async function AdminDashboardPage() {
     contractor.application?.status === 'rejected'
   ).length
 
-  const activeClients = clients.length
   const bannedClients = clients.filter((client: any) => client.isBanned).length
+  const activeClients = clients.length - bannedClients
 
   // Get recent applications (last 5)
   const recentApplications = applications
@@ -164,13 +170,13 @@ export default async function AdminDashboardPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Revenue</CardTitle>
+            <CardTitle className="text-sm font-medium">Paid by clients</CardTitle>
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">${totalRevenue.toFixed(2)}</div>
             <p className="text-xs text-muted-foreground">
-              From paid bookings
+              Your platform fees: ${platformFees.toFixed(2)}
             </p>
           </CardContent>
         </Card>
@@ -344,7 +350,7 @@ export default async function AdminDashboardPage() {
                     </div>
                     <Badge variant={
                       booking.status === 'completed' ? 'default' :
-                      booking.status === 'confirmed' ? 'secondary' :
+                      booking.status === 'approved' ? 'secondary' :
                       booking.status === 'pending' ? 'outline' :
                       'destructive'
                     }>

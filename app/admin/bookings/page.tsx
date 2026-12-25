@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAllBookings } from '@/lib/firebase/bookings'
 import { getAllClients } from '@/lib/firebase/clients'
 import { getAllContractors } from '@/lib/firebase/contractors'
+import { getAllCoupons } from '@/lib/firebase/coupons'
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import AdminBookingsClient from './AdminBookingsClient'
 import { currentUser } from '@clerk/nextjs/server'
@@ -14,6 +15,7 @@ import { ensureServerSession } from '@/lib/firebase/server-session'
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) return obj
   if (typeof obj !== 'object') return obj
+  if (obj instanceof Date) return obj.toISOString()
   
   if (obj.toDate && typeof obj.toDate === 'function') {
     // This is a Firestore Timestamp
@@ -70,11 +72,12 @@ export default async function AdminBookingsPage() {
   }
 
   // Fetch all data concurrently
-  const [bookingsData, clients, contractors, services] = await Promise.all([
+  const [bookingsData, clients, contractors, services, coupons] = await Promise.all([
     getAllBookings(),
     getAllClients(),
     getAllContractors(),
-    getAllPlatformServices()
+    getAllPlatformServices(),
+    getAllCoupons()
   ]);
 
   // Serialize timestamps in all data
@@ -123,6 +126,7 @@ export default async function AdminBookingsPage() {
             services={serializedServices}
             clients={serializedClients}
             contractors={serializedContractors}
+            coupons={coupons.map(({ code, type, value }) => ({ code, type, value }))}
           />
         </TabsContent>
         <TabsContent value="summary">

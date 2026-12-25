@@ -690,7 +690,7 @@ function CouponCard({
             )}
             
             <div className="flex items-center gap-1">
-              <span>Used {coupon.usageCount} times</span>
+              <span>Used {coupon.usageCount} {coupon.usageCount === 1 ? 'time' : 'times'}</span>
               {coupon.maxUsage && <span>/ {coupon.maxUsage}</span>}
             </div>
           </div>

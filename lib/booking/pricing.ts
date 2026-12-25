@@ -55,3 +55,18 @@ export function priceWithFees(baseCents: number) {
     total: Math.round(baseCents + baseCents * 0.05 + baseCents * 0.029 + 30),
   }
 }
+
+/**
+ * The price after the booking's coupon, when someone re-prices it. A coupon that has
+ * since been deleted keeps the amount it was already taking off.
+ */
+export function discountedBase(
+  originalCents: number,
+  days: number,
+  coupon: { type: string; value: number } | null | undefined,
+  booked: { couponCode?: string; couponDiscount?: number },
+): number {
+  if (!booked.couponCode) return originalCents
+  if (coupon) return applyCoupon(originalCents, days, coupon)
+  return Math.max(0, originalCents - Math.round((booked.couponDiscount || 0) * 100))
+}

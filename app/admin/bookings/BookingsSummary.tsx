@@ -61,7 +61,7 @@ export default function BookingsSummary({ bookings }: { bookings: Booking[] }) {
       metrics.byStatus[status] = (metrics.byStatus[status] || 0) + 1
       
       // Count by service type
-      const serviceType = booking.serviceType || 'unknown'
+      const serviceType = booking.serviceName || booking.serviceType || 'unknown'
       metrics.byServiceType[serviceType] = (metrics.byServiceType[serviceType] || 0) + 1
       
       // Count by payment status
@@ -169,7 +169,7 @@ export default function BookingsSummary({ bookings }: { bookings: Booking[] }) {
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <CardTitle className="text-muted-foreground text-sm mb-2">Total Revenue</CardTitle>
+            <CardTitle className="text-muted-foreground text-sm mb-2">Paid by clients</CardTitle>
             <div className="text-3xl font-bold">{formatCurrency(metrics.totalRevenue)}</div>
           </CardContent>
         </Card>
@@ -338,10 +338,10 @@ export default function BookingsSummary({ bookings }: { bookings: Booking[] }) {
         {/* Top contractors */}
         <Card>
           <CardContent className="pt-6">
-            <CardTitle className="mb-4">Top Services by Revenue</CardTitle>
+            <CardTitle className="mb-4">Top Services by Client Payments</CardTitle>
             {Object.entries(metrics.byServiceType)
               .map(([service, count]) => {
-                const serviceBookings = bookings.filter(b => b.serviceType === service && b.paymentStatus === 'paid')
+                const serviceBookings = bookings.filter(b => (b.serviceName || b.serviceType) === service && b.paymentStatus === 'paid')
                 const revenue = serviceBookings.reduce((sum, b) => sum + (b.paymentAmount || 0), 0)
                 return { service, count, revenue }
               })

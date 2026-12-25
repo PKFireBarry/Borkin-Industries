@@ -208,6 +208,16 @@ export default function AdminApplicationsClient({ applications, onApprove, onRej
     : filtered
 
   const handleAction = async (id: string, action: 'approve' | 'reject' | 'reinstate') => {
+    // One tap used to give or take away a sitter's access, so ask first.
+    const person = applications.find((a) => a.id === id)
+    const name = `${person?.firstName ?? ''} ${person?.lastName ?? ''}`.trim() || 'this applicant'
+    const ask =
+      action === 'approve'
+        ? `Approve ${name} as a sitter?`
+        : action === 'reject'
+          ? person?.status === 'approved' ? `Remove ${name} as a sitter?` : `Reject ${name}'s application?`
+          : null
+    if (ask && !window.confirm(ask)) return
     setActionStatus(s => ({ ...s, [id]: 'loading' }))
     try {
       if (action === 'approve') await onApprove(id)
@@ -254,7 +264,7 @@ export default function AdminApplicationsClient({ applications, onApprove, onRej
   }
 
   return (
-    <main className="max-w-7xl mx-auto py-8 px-4">
+    <div className="max-w-7xl mx-auto">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Contractor Applications</h1>
         <p className="text-gray-600">Review and manage contractor applications for the platform</p>
@@ -336,7 +346,7 @@ export default function AdminApplicationsClient({ applications, onApprove, onRej
               <CardHeader className="bg-gray-50 border-b">
                 <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                   <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
+                    <div className="flex flex-wrap items-center gap-2 mb-2 sm:gap-3">
                       <User className="h-5 w-5 text-gray-500" />
                       <CardTitle className="text-xl">
                         {application.firstName} {application.lastName}
@@ -688,6 +698,6 @@ export default function AdminApplicationsClient({ applications, onApprove, onRej
           ))}
         </div>
       )}
-    </main>
+    </div>
   )
 } 

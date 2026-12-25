@@ -1,4 +1,5 @@
 'use client'
+import { bookingDays, discountedBase, priceWithFees, serviceTotal } from '@/lib/booking/pricing'
 import { useState, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -69,7 +70,10 @@ interface AdminBookingsClientProps {
   services: PlatformService[]
   clients: ClientData[]
   contractors: ContractorData[]
+  coupons?: CouponRule[]
 }
+
+type CouponRule = { code: string; type: string; value: number }
 
 function formatDate(date: Date | string | { seconds: number, nanoseconds: number } | null) {
   if (!date) return '-'
@@ -81,16 +85,42 @@ function formatDate(date: Date | string | { seconds: number, nanoseconds: number
   return '-'
 }
 
-function calculateFeeBreakdown(services: BookingService[]) {
-  const baseAmountCents = services.reduce((sum, s) => sum + s.price, 0)
-  const baseAmountDollars = baseAmountCents / 100
-  const platformFee = baseAmountDollars * 0.05
-  const stripeFee = baseAmountDollars * 0.029 + 0.30
-  const totalAmount = baseAmountDollars + platformFee + stripeFee
-  return { baseAmountCents, baseAmountDollars, platformFee, stripeFee, totalAmount }
+// Same sums the server uses: daily services count every day, then the coupon.
+function calculateFeeBreakdown(
+  services: BookingService[],
+  booking: Booking | null,
+  coupons: CouponRule[],
+  unchanged: boolean,
+) {
+  const days = booking
+    ? Number(booking.numberOfDays) || bookingDays(String(booking.startDate || ''), String(booking.endDate || '')) || 1
+    : 1
+  const originalCents = serviceTotal(services, days)
+  const coupon = coupons.find((c) => c.code === booking?.couponCode)
+  const base = discountedBase(originalCents, days, coupon, {
+    couponCode: booking?.couponCode as string | undefined,
+    couponDiscount: booking?.couponDiscount as number | undefined,
+  })
+  const priced = priceWithFees(base)
+  // Until something is edited, show what the booking was actually priced at.
+  const stored = (value: unknown, cents: number) => (unchanged && typeof value === 'number' ? value : cents / 100)
+  return {
+    days,
+    originalAmount: originalCents / 100,
+    baseAmountDollars: stored(booking?.baseServiceAmount, priced.base),
+    platformFee: stored(booking?.platformFee, priced.platformFee),
+    stripeFee: stored(booking?.stripeFee, priced.stripeFee),
+    totalAmount: stored(booking?.paymentAmount, priced.total),
+  }
 }
 
-export default function AdminBookingsClient({ bookings: initialBookings, services: platformServices, clients, contractors }: AdminBookingsClientProps) {
+function petNames(booking: Booking, clients: ClientData[]) {
+  const ids = Array.isArray(booking.petIds) ? booking.petIds : booking.petIds ? [booking.petIds] : []
+  const pets = (clients.find((c) => c.id === booking.clientId)?.pets as { id: string; name: string }[] | undefined) ?? []
+  return ids.map((id) => pets.find((pet) => pet.id === id)?.name || id).join(', ') || 'None listed'
+}
+
+export default function AdminBookingsClient({ bookings: initialBookings, services: platformServices, clients, contractors, coupons = [] }: AdminBookingsClientProps) {
   const [bookings, setBookings] = useState(initialBookings)
   const [clientFilter, setClientFilter] = useState('')
   const [contractorFilter, setContractorFilter] = useState('')
@@ -111,7 +141,10 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
     return JSON.stringify(editedServices) !== JSON.stringify(selectedBooking.services)
   }, [editedServices, selectedBooking])
 
-  const liveFees = useMemo(() => calculateFeeBreakdown(editedServices), [editedServices])
+  const liveFees = useMemo(
+    () => calculateFeeBreakdown(editedServices, selectedBooking, coupons, !hasChanges),
+    [editedServices, selectedBooking, coupons, hasChanges],
+  )
 
   const serviceMap = useMemo(() => new Map(platformServices.map(s => [s.id, s])), [platformServices])
 
@@ -207,6 +240,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
           services: editedServices,
           paymentAmount: data.booking.paymentAmount,
           baseServiceAmount: data.booking.baseServiceAmount,
+          couponDiscount: data.booking.couponDiscount ?? b.couponDiscount,
           platformFee: data.booking.platformFee,
           stripeFee: data.booking.stripeFee,
           displayAmount: data.booking.paymentAmount.toFixed(2)
@@ -381,7 +415,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
       {/* Detail Modal */}
       <Dialog open={!!selectedBooking} onOpenChange={open => { if (!open) closeModal() }}>
-        <DialogContent className="max-w-2xl lg:max-w-5xl">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl px-4 sm:px-6 lg:max-w-5xl [&>*]:min-w-0">
           {selectedBooking && (
             <>
               <DialogHeader>
@@ -424,9 +458,9 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                   </div>
                   {selectedBooking.petIds && (
                     <div className="col-span-2">
-                      <span className="text-muted-foreground">Pet IDs</span>
-                      <div className="mt-1 font-mono text-xs">
-                        {Array.isArray(selectedBooking.petIds) ? selectedBooking.petIds.join(', ') : selectedBooking.petIds}
+                      <span className="text-muted-foreground">Pets</span>
+                      <div className="mt-1">
+                        {petNames(selectedBooking, clients)}
                       </div>
                     </div>
                   )}
@@ -435,8 +469,8 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 {/* Services table */}
                 <div className="lg:col-start-2 lg:row-span-4 lg:row-start-1">
                   <h4 className="text-sm font-semibold mb-2">Services</h4>
-                  <div className="border rounded-md overflow-hidden">
-                    <Table>
+                  <div className="border rounded-md overflow-x-auto">
+                    <Table className="max-sm:block max-sm:[&_tbody]:block max-sm:[&_td]:block max-sm:[&_td]:p-0 max-sm:[&_td:first-child]:w-full max-sm:[&_thead]:hidden max-sm:[&_tr]:flex max-sm:[&_tr]:flex-wrap max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-2 max-sm:[&_tr]:p-3">
                       <TableHeader>
                         <TableRow>
                           <TableHead>Service</TableHead>
@@ -471,7 +505,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                                       })
                                     }}
                                   >
-                                    <SelectTrigger className="h-8 w-28">
+                                    <SelectTrigger className="h-8 w-[6.5rem] sm:w-28">
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -491,7 +525,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                                       type="number"
                                       step="0.01"
                                       min="0"
-                                      className="h-8 w-24 text-right"
+                                      className="h-8 w-[4.75rem] px-2 text-right sm:w-24"
                                       value={(svc.price / 100).toFixed(2)}
                                       onChange={e => updateServicePrice(idx, e.target.value)}
                                     />
@@ -537,7 +571,17 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 <div className="border rounded-md p-4 space-y-2 text-sm lg:col-start-1 lg:p-3 lg:space-y-1">
                   <h4 className="font-semibold">Fee Breakdown</h4>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Base amount</span>
+                    <span className="text-muted-foreground">Services ({liveFees.days} day{liveFees.days === 1 ? '' : 's'})</span>
+                    <span>${liveFees.originalAmount.toFixed(2)}</span>
+                  </div>
+                  {liveFees.originalAmount - liveFees.baseAmountDollars > 0.005 && (
+                    <div className="flex justify-between text-green-700">
+                      <span>Coupon</span>
+                      <span>-${(liveFees.originalAmount - liveFees.baseAmountDollars).toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Sitter gets</span>
                     <span>${liveFees.baseAmountDollars.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">

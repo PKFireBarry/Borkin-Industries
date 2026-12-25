@@ -57,11 +57,20 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
       {/* Mobile Navigation (for small screens) */}
       <div className="md:hidden bg-background border-b">
-        <nav className="container mx-auto px-4 py-2 overflow-x-auto flex space-x-4 whitespace-nowrap">
+        <nav
+          key={pathname}
+          ref={(nav) => {
+            // keep the current page's tab in view on narrow screens
+            const active = nav?.querySelector<HTMLElement>('[aria-current="page"]')
+            if (nav && active) nav.scrollLeft = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2
+          }}
+          className="relative container mx-auto px-4 py-2 overflow-x-auto flex space-x-4 whitespace-nowrap"
+        >
           {navItems.map((item) => (
             <Link
               key={item.href}
               href={item.href}
+              aria-current={pathname === item.href ? 'page' : undefined}
               className={`text-sm px-3 py-1.5 rounded-md ${pathname === item.href
                   ? 'bg-primary/10 text-primary font-medium'
                   : 'text-muted-foreground hover:text-foreground'

@@ -611,7 +611,7 @@ function ContractorProfilePageContent() {
                         </div>
                         <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200">
                           <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Usage</div>
-                          <div className="mt-1 font-semibold text-slate-900">Used {coupon.usageCount} times</div>
+                          <div className="mt-1 font-semibold text-slate-900">Used {plural(coupon.usageCount || 0, 'time')}</div>
                         </div>
                       </div>
                     </div>

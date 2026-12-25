@@ -10,6 +10,7 @@ import { ensureServerSession } from '@/lib/firebase/server-session'
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) return obj
   if (typeof obj !== 'object') return obj
+  if (obj instanceof Date) return obj.toISOString()
   
   if (obj.toDate && typeof obj.toDate === 'function') {
     // This is a Firestore Timestamp
