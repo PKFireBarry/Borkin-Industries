@@ -1274,7 +1274,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           )}
 
                           {b.status === 'approved' && b.paymentStatus === 'pending' && b.contractorCompleted && !b.clientCompleted && (
-                            <AutoReleaseNote reader="owner" doneVisit={b} />
+                            <AutoReleaseNote reader="owner" doneVisit={b} className="mb-3" />
                           )}
 
                           {/* Action Buttons */}

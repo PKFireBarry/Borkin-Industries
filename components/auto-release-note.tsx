@@ -44,7 +44,7 @@ export function AutoReleaseNote({ reader, doneVisit, className }: AutoReleaseNot
     // The daily run leaves these for a person.
     if (Number.isNaN(done) || done < since || doneVisit.autoReleaseError) return null
     const until = new Date(done + HOURS_48).toLocaleString('en-US', {
-      weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York',
     })
     text = `Your sitter marked this visit complete. Please confirm by ${until}. After that, the payment is released automatically.`
   }
