@@ -68,6 +68,17 @@ assert.ok(fakes['@/lib/auth/completion-tokens'], 'demo completion links use a de
 assert.ok(!readFileSync(join(root, fakes['@/lib/auth/completion-tokens']), 'utf8').includes('process.env'), 'the demo key is not a real secret')
 checks += 3
 
+// Every secret the server reads is dropped or replaced when the demo starts.
+const startup = readFileSync(join(root, 'instrumentation.ts'), 'utf8')
+const secrets = new Set()
+for (const file of files.filter((f) => /\.(ts|tsx)$/.test(f))) {
+  for (const [, name] of readFileSync(file, 'utf8').matchAll(/process\.env\.([A-Z0-9_]+)/g)) if (!name.startsWith('NEXT_PUBLIC_') && /SECRET|KEY|PASS|TOKEN|SERVICE_ACCOUNT/.test(name)) secrets.add(name)
+}
+for (const name of secrets) {
+  assert.ok(startup.includes(name), `the demo keeps the real ${name}`)
+  checks++
+}
+
 // The fakes themselves never reach for a real service.
 for (const file of walk(join(root, 'demo')).filter((f) => /\.(ts|tsx)$/.test(f))) {
   for (const [, name] of readFileSync(file, 'utf8').matchAll(/^import .* from ['"]([^'"]+)['"]/gm)) {

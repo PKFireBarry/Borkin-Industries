@@ -965,7 +965,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
         0,
         sectionHeight - desktopPaginationHeight - DESKTOP_BOOKINGS_FIT_SAFETY_BUFFER
       )
-      const nextPageSize = Math.max(1, Math.floor((availableHeight + gridGap) / (firstCardHeight + gridGap)))
+      // Cards sit side by side on a wide screen, so a page holds whole rows of them.
+      const columns = computedGridStyles?.gridTemplateColumns.split(' ').filter(Boolean).length || 1
+      const nextPageSize = columns * Math.max(1, Math.floor((availableHeight + gridGap) / (firstCardHeight + gridGap)))
 
       setDesktopBookingsPerPage((previousPageSize) => (previousPageSize === nextPageSize ? previousPageSize : nextPageSize))
     }
@@ -1223,7 +1225,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
               ) : (
                 <div
                   ref={isActiveDesktopTab ? activeTabGridRef : null}
-                  className={cn('grid gap-3 sm:gap-4', isActiveDesktopTab && 'lg:flex-none lg:auto-rows-min lg:content-start')}
+                  className={cn('grid gap-3 sm:gap-4 lg:grid-cols-2', isActiveDesktopTab && 'lg:flex-none lg:auto-rows-min lg:content-start')}
                 >
                   {visibleBookingsForTab.map((b, index) => {
                     const canEditServices = (b.status === 'approved' && canEditBookingDates(b)) || (b.status === 'pending' && calendarDay(b.startDate) >= today());

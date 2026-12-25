@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/firebase';
@@ -11,6 +11,13 @@ export function BanCheck() {
   const { user, isLoaded } = useUser();
   const router = useRouter();
   const [isChecked, setIsChecked] = useState(false);
+  const [banned, setBanned] = useState(false);
+  const pathname = usePathname();
+
+  // A page's own redirect can land after ours, so send a banned person back every time.
+  useEffect(() => {
+    if (banned && pathname !== '/not-authorized') router.replace('/not-authorized?banned=1');
+  }, [banned, pathname, router]);
   const ready = useFirebaseReady();
 
   useEffect(() => {
@@ -62,7 +69,7 @@ export function BanCheck() {
 
         // If banned, redirect to the banned page
         if (isBanned) {
-          router.push('/not-authorized?banned=1');
+          setBanned(true);
         }
 
         // Mark as checked so we don't check again
