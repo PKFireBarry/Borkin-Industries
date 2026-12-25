@@ -23,7 +23,7 @@ export function createBookingCompletedClientEmail(
   }) || []
 
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
   
   // Calculate breakdown based on new fee structure
   const subtotal = booking.baseServiceAmount || (booking.paymentAmount * 0.95) // Use baseServiceAmount if available, fallback to legacy calculation
@@ -36,7 +36,7 @@ export function createBookingCompletedClientEmail(
     </p>
     
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-      Your pet care service with ${contractor.name} has been completed! Thank you for choosing Boorkin Industries.
+      Your pet care service with ${contractor.name} has been completed! Thank you for choosing Borkin Industries.
     </p>
     
     <div style="background: #f0fdf4; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #10b981;">
@@ -114,7 +114,7 @@ export function createBookingCompletedClientEmail(
   const textContent = `
 Hi ${client.name},
 
-Your pet care service with ${contractor.name} has been completed! Thank you for choosing Boorkin Industries.
+Your pet care service with ${contractor.name} has been completed! Thank you for choosing Borkin Industries.
 
 SERVICE COMPLETED:
 Contractor: ${contractor.name}
@@ -141,11 +141,11 @@ Book again: ${process.env.NEXT_PUBLIC_APP_URL}
 If you have any questions about this service or need assistance, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {
-    subject: `Service Complete - Thank you for choosing Boorkin Industries!`,
+    subject: `Service Complete - Thank you for choosing Borkin Industries!`,
     html: createEmailTemplate(content, 'Service Complete'),
     text: textContent
   }

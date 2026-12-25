@@ -65,7 +65,7 @@ export async function sendContactEmail(data: ContactEmailData) {
             
             <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
               <p style="margin: 0; color: #9ca3af; font-size: 14px; text-align: center;">
-                This email was sent from the Boorkin Industries contact form
+                This email was sent from the Borkin Industries contact form
               </p>
             </div>
           </div>
@@ -82,7 +82,7 @@ export async function sendContactEmail(data: ContactEmailData) {
         ${message}
         
         ---
-        This email was sent from the Boorkin Industries contact form
+        This email was sent from the Borkin Industries contact form
       `,
     }
 
@@ -90,7 +90,7 @@ export async function sendContactEmail(data: ContactEmailData) {
     const customerEmailOptions = {
       from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
       to: email,
-      subject: 'Thank you for contacting Boorkin Industries',
+      subject: 'Thank you for contacting Borkin Industries',
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9fafb; border-radius: 10px;">
           <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px; margin-bottom: 20px;">
@@ -103,7 +103,7 @@ export async function sendContactEmail(data: ContactEmailData) {
             </p>
             
             <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-              Thank you for reaching out to Boorkin Industries! We've received your message and will get back to you within 24 hours during business days.
+              Thank you for reaching out to Borkin Industries! We've received your message and will get back to you within 24 hours during business days.
             </p>
             
             <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
@@ -119,7 +119,7 @@ export async function sendContactEmail(data: ContactEmailData) {
             <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center;">
               <p style="margin: 0; color: #9ca3af; font-size: 14px;">
                 Best regards,<br>
-                <strong>The Boorkin Industries Team</strong>
+                <strong>The Borkin Industries Team</strong>
               </p>
             </div>
           </div>
@@ -128,12 +128,12 @@ export async function sendContactEmail(data: ContactEmailData) {
       text: `
         Hi there,
         
-        Thank you for reaching out to Boorkin Industries! We've received your message and will get back to you within 24 hours during business days.
+        Thank you for reaching out to Borkin Industries! We've received your message and will get back to you within 24 hours during business days.
         
         In the meantime, feel free to explore our services or call us directly at 352-340-3659 if you have any urgent questions.
         
         Best regards,
-        The Boorkin Industries Team
+        The Borkin Industries Team
       `,
     }
 

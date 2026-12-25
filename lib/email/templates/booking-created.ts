@@ -23,7 +23,7 @@ export function createBookingRequestClientEmail(
   }) || []
 
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
 
   const content = `
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
@@ -31,7 +31,7 @@ export function createBookingRequestClientEmail(
     </p>
     
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-      Thank you for creating a booking request with Boorkin Industries! We've received your request and it has been sent to your selected contractor for approval.
+      Thank you for creating a booking request with Borkin Industries! We've received your request and it has been sent to your selected contractor for approval.
     </p>
     
     <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0;">
@@ -95,7 +95,7 @@ export function createBookingRequestClientEmail(
   const textContent = `
 Hi ${client.name},
 
-Thank you for creating a booking request with Boorkin Industries! We've received your request and it has been sent to your selected contractor for approval.
+Thank you for creating a booking request with Borkin Industries! We've received your request and it has been sent to your selected contractor for approval.
 
 BOOKING DETAILS:
 Contractor: ${contractor.name}
@@ -122,7 +122,7 @@ Login to your account: ${process.env.NEXT_PUBLIC_APP_URL}
 If you need to make changes to your booking or have any questions, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {
@@ -156,7 +156,7 @@ export function createNewGigRequestContractorEmail(
     ? `$${baseServiceAmount.toFixed(2)}` 
     : `$${(baseServiceAmount / 100).toFixed(2)}`
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
 
   const content = `
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
@@ -237,7 +237,7 @@ Login to respond: ${process.env.NEXT_PUBLIC_APP_URL}
 If you have any questions about this gig request, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {

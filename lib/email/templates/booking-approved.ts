@@ -23,7 +23,7 @@ export function createBookingApprovedClientEmail(
   }) || []
 
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
 
   const content = `
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
@@ -115,7 +115,7 @@ Login to your account: ${process.env.NEXT_PUBLIC_APP_URL}
 If you need to make any changes or have questions, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {

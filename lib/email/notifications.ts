@@ -13,7 +13,8 @@ import {
   createServicesUpdatedClientEmail,
   createAdminPriceUpdatedClientEmail,
   createAdminPriceUpdatedContractorEmail,
-  createCompletionReminderEmail
+  createCompletionReminderEmail,
+  createPaymentReleasedContractorEmail
 } from './templates'
 import type { Booking } from '@/types/booking'
 import type { Client } from '@/types/client'
@@ -140,6 +141,27 @@ export async function sendBookingCompletedReceipt(
     console.log('Booking completed receipt sent successfully')
   } catch (error) {
     console.error('Error sending booking completed receipt:', error)
+  }
+}
+
+// Tell the sitter their money is on its way
+export async function sendPaymentReleasedNotification(
+  booking: Booking,
+  client: Client | null,
+  contractor: Contractor,
+  services: PlatformService[]
+): Promise<void> {
+  try {
+    const email = createPaymentReleasedContractorEmail(booking, client, contractor, services)
+    await createTransporter().sendMail({
+      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
+      to: contractor.email,
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+    })
+  } catch (error) {
+    console.error('Error sending payment released notification:', error)
   }
 }
 

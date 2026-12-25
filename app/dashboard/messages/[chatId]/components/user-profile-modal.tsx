@@ -20,6 +20,7 @@ import { Contractor } from '@/types/contractor';
 import { ChatParticipant } from '@/types/messaging';
 import { PlatformService } from '@/types/service';
 import { durationText, rateSuffix, rateText } from '@/lib/booking/pricing'
+import { localDay } from '@/lib/booking/calendar'
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -125,24 +126,9 @@ export function UserProfileModal({ isOpen, onClose, participant, bookingId, curr
   // Format price for display - fixing the Stripe cents formatting issue
   // Format booking date range
   function getBookingDateTimeRange(booking: Booking) {
-    function parseLocalDate(dateStr?: string) {
-      if (!dateStr) return null;
-      // If format is YYYY-MM-DD, treat as local date
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-        const [y, m, d] = dateStr.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      }
-      // If ISO string, extract date part and treat as local
-      if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-        const [datePart] = dateStr.split('T');
-        const [y, m, d] = datePart.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      }
-      return new Date(dateStr);
-    }
     
-    const start = parseLocalDate(booking.startDate);
-    const end = parseLocalDate(booking.endDate);
+    const start = localDay(booking.startDate);
+    const end = localDay(booking.endDate);
     const startTime = booking.time?.startTime;
     const endTime = booking.time?.endTime;
     

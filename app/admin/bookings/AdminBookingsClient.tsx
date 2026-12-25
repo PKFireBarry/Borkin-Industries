@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Calendar, X, Plus, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { localDay } from '@/lib/booking/calendar'
 
 interface BookingService {
   serviceId: string
@@ -78,7 +79,7 @@ type CouponRule = { code: string; type: string; value: number }
 
 function formatDate(date: Date | string | { seconds: number, nanoseconds: number } | null) {
   if (!date) return '-'
-  if (typeof date === 'string') return new Date(date).toLocaleDateString()
+  if (typeof date === 'string') return localDay(date)?.toLocaleDateString() ?? '-'
   if (date instanceof Date) return date.toLocaleDateString()
   if ('seconds' in date && 'nanoseconds' in date) {
     return new Date(date.seconds * 1000).toLocaleDateString()
@@ -184,15 +185,14 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
     if (dateFilter) {
       const dateToCheck = b.startDate || b.date
       const d = typeof dateToCheck === 'string'
-        ? new Date(dateToCheck)
+        ? localDay(dateToCheck)
         : dateToCheck instanceof Date
           ? dateToCheck
           : typeof dateToCheck === 'object' && dateToCheck !== null && 'seconds' in dateToCheck
             ? new Date(dateToCheck.seconds * 1000)
             : null
       if (!d) return false
-      const filterDate = new Date(dateFilter)
-      if (d.toDateString() !== filterDate.toDateString()) return false
+      if (d.toDateString() !== localDay(dateFilter)?.toDateString()) return false
     }
     if (search) {
       const s = search.toLowerCase()

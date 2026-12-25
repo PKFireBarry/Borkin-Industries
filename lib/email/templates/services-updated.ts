@@ -47,9 +47,13 @@ export function createServicesUpdatedContractorEmail(
   }) || []
 
   const currentTotalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const currentDateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const currentDateRange = formatBookingDateRange(booking)
   const previousDateRange = previousBookingData 
-    ? formatBookingDateRange(previousBookingData.startDate, previousBookingData.endDate)
+    ? formatBookingDateRange({
+        startDate: previousBookingData.startDate,
+        endDate: previousBookingData.endDate,
+        time: { startTime: booking.time?.startTime, endTime: previousBookingData.endTime },
+      })
     : null
   
   // Calculate contractor earnings (base service amount)
@@ -60,11 +64,7 @@ export function createServicesUpdatedContractorEmail(
 
   // Determine what changed
   const servicesChanged = previousServices && JSON.stringify(previousServices) !== JSON.stringify(booking.services)
-  const datesChanged = previousBookingData && (
-    previousBookingData.startDate !== booking.startDate ||
-    previousBookingData.endDate !== booking.endDate ||
-    previousBookingData.endTime !== booking.time?.endTime
-  )
+  const datesChanged = previousDateRange !== null && previousDateRange !== currentDateRange
 
   const content = `
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
@@ -224,7 +224,7 @@ NEED TO DISCUSS THE CHANGES?
 If you have any questions about these booking changes, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   const emailTitle = statusReverted ? 'Re-Approval Required' : 'Booking Updated'
@@ -261,16 +261,16 @@ export function createServicesUpdatedClientEmail(
   }) || []
 
   const currentTotalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const currentDateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const currentDateRange = formatBookingDateRange(booking)
   const previousDateRange = previousBookingData
-    ? formatBookingDateRange(previousBookingData.startDate, previousBookingData.endDate)
+    ? formatBookingDateRange({
+        startDate: previousBookingData.startDate,
+        endDate: previousBookingData.endDate,
+        time: { startTime: booking.time?.startTime, endTime: previousBookingData.endTime },
+      })
     : null
 
-  const datesChanged = previousBookingData && (
-    previousBookingData.startDate !== booking.startDate ||
-    previousBookingData.endDate !== booking.endDate ||
-    previousBookingData.endTime !== booking.time?.endTime
-  )
+  const datesChanged = previousDateRange !== null && previousDateRange !== currentDateRange
 
   const content = `
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
@@ -366,7 +366,7 @@ View your bookings: ${process.env.NEXT_PUBLIC_APP_URL}/dashboard/bookings
 If you have any questions, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {

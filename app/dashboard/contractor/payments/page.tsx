@@ -1,5 +1,5 @@
 "use client"
-import { sitterEarnings } from '@/lib/booking/earnings'
+import { sitterEarnings, waitingForOwner, waitingForRelease } from '@/lib/booking/earnings'
 import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRequireRole } from '../../use-require-role'
@@ -34,6 +34,8 @@ interface PaymentGig {
   stripeFee?: number
   netPayout?: number
   petNames?: string
+  contractorCompleted?: boolean
+  clientCompleted?: boolean
   review?: { rating: number; comment?: string }
 }
 
@@ -181,6 +183,8 @@ function ContractorPaymentsPageContent() {
                 stripeFee: b.stripeFee ?? undefined,
                 netPayout: b.netPayout ?? b.baseServiceAmount,
                 petNames,
+                contractorCompleted: b.contractorCompleted === true,
+                clientCompleted: b.clientCompleted === true,
                 review: b.review,
               }
             }))
@@ -227,8 +231,8 @@ function ContractorPaymentsPageContent() {
       return acc + getGigNetPayout(gig)
   }, 0);
   const paidGigs = gigs.filter((gig) => gig.paymentStatus === 'paid')
-  const awaitingClientCompletionGigs = gigs.filter((gig) => gig.status === 'completed' && gig.paymentStatus !== 'paid')
-  const awaitingReleaseGigs = gigs.filter((gig) => gig.status === 'approved' && gig.paymentStatus === 'escrow')
+  const awaitingClientCompletionGigs = gigs.filter(waitingForOwner)
+  const awaitingReleaseGigs = gigs.filter(waitingForRelease)
   const paidGigsCount = paidGigs.length
   const avgEarningPerGig = paidGigsCount > 0 ? totalNetPayout / paidGigsCount : 0
 
@@ -285,11 +289,11 @@ function ContractorPaymentsPageContent() {
       return false
     }
 
-    if (summaryFilter === 'awaiting-client' && !(gig.status === 'completed' && gig.paymentStatus !== 'paid')) {
+    if (summaryFilter === 'awaiting-client' && !waitingForOwner(gig)) {
       return false
     }
 
-    if (summaryFilter === 'awaiting-release' && !(gig.status === 'approved' && gig.paymentStatus === 'escrow')) {
+    if (summaryFilter === 'awaiting-release' && !waitingForRelease(gig)) {
       return false
     }
 

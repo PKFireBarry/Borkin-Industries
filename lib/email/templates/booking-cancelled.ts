@@ -21,7 +21,7 @@ export function createClientCancelledBookingEmail(
   }) || []
 
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
 
   const content = `
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
@@ -97,7 +97,7 @@ Call us now at 352-340-3659 and mention this cancellation. Our team will:
 If you have any questions about this cancellation or need assistance with a new booking, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {
@@ -124,7 +124,7 @@ export function createGigCancelledContractorEmail(
   }) || []
 
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
   // Calculate contractor earnings (base service amount)
   const baseServiceAmount = booking.baseServiceAmount || booking.services?.reduce((total, service) => total + service.price, 0) || 0
   // baseServiceAmount is already in dollars if it exists, but service prices are in cents
@@ -212,7 +212,7 @@ MAXIMIZE YOUR BOOKINGS:
 If you have any questions about this cancellation or need assistance, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {

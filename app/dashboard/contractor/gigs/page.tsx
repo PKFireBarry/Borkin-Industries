@@ -9,7 +9,7 @@ import { Suspense, useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useUser } from '@clerk/nextjs'
-import { getGigsForContractor, updateBookingStatus, setContractorCompleted } from '@/lib/firebase/bookings'
+import { acceptBooking, getGigsForContractor, updateBookingStatus, setContractorCompleted } from '@/lib/firebase/bookings'
 import { getClientById, getPetsByIds } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { Dialog, DialogFooter } from '@/components/ui/dialog'
@@ -33,6 +33,8 @@ import { StatusBadge } from '../../components/status-badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
 import { durationText, rateSuffix, rateText, serviceTotal } from '@/lib/booking/pricing'
+import { googleDates, localDay } from '@/lib/booking/calendar'
+import { toast } from 'sonner'
 
 // Define Gig interface directly without extending Booking
 interface Gig {
@@ -122,21 +124,7 @@ function getAppleMapsUrl(address: string, latLng?: { lat: number; lng: number } 
   return null
 }
 
-// Update getGoogleCalendarUrl to use robust local date parsing
 function getGoogleCalendarUrl(gig: Gig, clientName: string, petNames: string[], clientProfile?: { name?: string; phone?: string; address?: string; city?: string; state?: string; postalCode?: string; emergencyContact?: { name?: string; phone?: string; relationship?: string }; petCareProvider?: { name?: string; phone?: string; address?: string }; emergencyClinic?: { name?: string; phone?: string; address?: string } }): string {
-  function parseLocalDate(dateStr?: string) {
-    if (!dateStr) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-      const [datePart] = dateStr.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    return new Date(dateStr);
-  }
   const clientFullName = clientProfile?.name || clientName;
   const clientPhone = clientProfile?.phone || '';
   const clientAddress = getClientLocationLabel(clientProfile);
@@ -152,47 +140,19 @@ function getGoogleCalendarUrl(gig: Gig, clientName: string, petNames: string[], 
     gig.services && gig.services.length > 0 ? `Services: ${gig.services.map(s => s.name || s.serviceId).join(', ')}` : '',
     `Gig ID: ${gig.id}`,
   ].filter(Boolean).join('\n');
-  const startDate = parseLocalDate(gig.startDate);
-  const endDate = parseLocalDate(gig.endDate);
-  let startTime = gig.time?.startTime;
-  let endTime = gig.time?.endTime;
-  if (!startTime) startTime = '09:00';
-  if (!endTime) endTime = '17:00';
-  function toGoogleDate(date: Date, time: string) {
-    const [h, m] = time.split(':');
-    const d = new Date(date);
-    d.setHours(Number(h), Number(m), 0, 0);
-    return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-  }
-  const start = startDate ? toGoogleDate(startDate, startTime) : '';
-  const end = endDate ? toGoogleDate(endDate, endTime) : '';
   const url = new URL('https://calendar.google.com/calendar/render');
   url.searchParams.set('action', 'TEMPLATE');
   url.searchParams.set('text', title);
   url.searchParams.set('details', description);
-  if (start && end) url.searchParams.set('dates', `${start}/${end}`);
+  const dates = googleDates(gig);
+  if (dates) url.searchParams.set('dates', dates);
   return url.toString();
 }
 
 // Add robust local date range display helper
 function getGigDateTimeRange(g: Gig) {
-  function parseLocalDate(dateStr?: string) {
-    if (!dateStr) return null;
-    // If format is YYYY-MM-DD, treat as local date
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    // If ISO string, extract date part and treat as local
-    if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-      const [datePart] = dateStr.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    return new Date(dateStr);
-  }
-  const start = parseLocalDate(g.startDate);
-  const end = parseLocalDate(g.endDate);
+  const start = localDay(g.startDate);
+  const end = localDay(g.endDate);
   const startTime = g.time?.startTime;
   const endTime = g.time?.endTime;
   if (!start || !end) return '';
@@ -202,21 +162,7 @@ function getGigDateTimeRange(g: Gig) {
 }
 
 function getGigSortTimestamp(dateStr?: string) {
-  if (!dateStr) return 0
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    const [year, month, day] = dateStr.split('-').map(Number)
-    return new Date(year, month - 1, day).getTime()
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-    const [datePart] = dateStr.split('T')
-    const [year, month, day] = datePart.split('-').map(Number)
-    return new Date(year, month - 1, day).getTime()
-  }
-
-  const parsedDate = new Date(dateStr)
-  return Number.isNaN(parsedDate.getTime()) ? 0 : parsedDate.getTime()
+  return localDay(dateStr)?.getTime() ?? 0
 }
 
 function getGigPriority(gig: Gig) {
@@ -510,8 +456,7 @@ function ContractorGigsPageContent() {
   const handleAccept = async (gigId: string) => {
       setActionLoading({ gigId, action: 'accept' })
     try {
-      // Update booking status to approved
-      await updateBookingStatus(gigId, 'approved')
+      await acceptBooking(gigId)
 
       // Get the booking data to send notification
       const approvedGig = gigs.find(g => g.id === gigId)
@@ -556,7 +501,7 @@ function ContractorGigsPageContent() {
       await fetchGigs()
     } catch (error) {
       console.error('Error accepting gig:', error)
-      setError('Failed to accept gig')
+      toast.error(error instanceof Error ? error.message : 'Failed to accept gig', { duration: 10000 })
     } finally {
       setActionLoading(null)
     }
@@ -715,42 +660,6 @@ function ContractorGigsPageContent() {
       setIsCancelling(false)
     }
   }
-
-  // Helper to format date(s)
-  const safeDateString = (date: string) => {
-    if (!date) return ''
-    const d = new Date(date)
-    return isNaN(d.getTime()) ? '' : d.toLocaleString()
-  }
-
-  // Update the formatDateTime function to include hours calculation if time is provided
-  const formatDateTime = (date: string | undefined, time?: { startTime?: string, endTime?: string }) => {
-    if (!date) return 'N/A';
-
-    const formattedDate = safeDateString(date);
-    if (!time) return formattedDate;
-
-    const { startTime, endTime } = time;
-    if (startTime && endTime) {
-      const hoursPerDay = calculateHours(startTime, endTime);
-      return `${formattedDate}, ${formatClockTime(startTime)} - ${formatClockTime(endTime)} (${hoursPerDay} hours)`;
-    } else if (startTime) {
-      return `${formattedDate}, ${formatClockTime(startTime)}`;
-    }
-
-    return formattedDate;
-  };
-
-  // Update the getGigDisplayDate function to include time information
-  const getGigDisplayDate = (g: Gig) => {
-    const start = g.startDate ?? g.date ?? '';
-
-    if (g.time?.startTime) {
-      return formatDateTime(start, g.time);
-    }
-
-    return safeDateString(start);
-  };
 
   const getNetPayout = (gig: Gig) => sitterEarnings(gig)
 

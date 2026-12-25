@@ -1,3 +1,5 @@
+import { today } from '@/lib/booking/calendar'
+import { calendarDay } from '@/lib/booking/pricing'
 import type { Booking } from '@/types/booking'
 
 /**
@@ -28,8 +30,8 @@ export function readStartDate(value: string | undefined): number | null {
 }
 
 function serviceDayIsOver(endDate: string | undefined, now: number) {
-  const day = Date.parse(`${(endDate || '').slice(0, 10)}T00:00:00Z`)
-  return !Number.isNaN(day) && now >= day + 24 * HOUR_MS
+  const day = calendarDay(endDate || '')
+  return day !== '' && today(now) > day
 }
 
 export function decideAutoRelease(booking: Booking, now: number, startAt: number | null): Decision {

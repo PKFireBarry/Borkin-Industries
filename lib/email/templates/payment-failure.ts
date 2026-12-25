@@ -24,7 +24,7 @@ export function createPaymentFailureEmail(
   }) || []
 
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
   
   // Common failure reasons and their user-friendly messages
   const getFailureMessage = (reason?: string) => {
@@ -152,7 +152,7 @@ Call us at 352-340-3659 or email us at ${process.env.SMTP_FROM}
 IMPORTANT: If payment is not updated within 24 hours, this booking will be automatically cancelled and ${contractor.name} will be notified.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {

@@ -9,6 +9,7 @@ export * from './new-message'
 export * from './services-updated'
 export * from './admin-price-updated'
 export * from './completion-reminder'
+export * from './payment-released'
 
 // Future templates will be exported here:
 // export * from './booking-approved'

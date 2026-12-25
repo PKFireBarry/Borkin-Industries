@@ -1,5 +1,5 @@
 import type { Message } from '@/types/messaging'
-import { createEmailTemplate } from '../utils'
+import { createEmailTemplate, formatSentTime } from '../utils'
 import { getBaseAppUrl } from '@/lib/utils'
 
 // New message received while offline
@@ -18,7 +18,7 @@ export function createNewMessageEmail(
     </p>
     
     <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-      You have a new message from <strong>${senderName}</strong> on Boorkin Industries.
+      You have a new message from <strong>${senderName}</strong> on Borkin Industries.
     </p>
     
     <div style="background: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea;">
@@ -26,7 +26,7 @@ export function createNewMessageEmail(
       
       <div style="margin-bottom: 15px;">
         <strong style="color: #374151;">From:</strong> ${senderName}<br>
-        <strong style="color: #374151;">Sent:</strong> ${new Date(message.timestamp).toLocaleString()}
+        <strong style="color: #374151;">Sent:</strong> ${formatSentTime(message.timestamp)}
       </div>
       
               <div style="background: #ffffff; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0; margin: 15px 0;">
@@ -56,11 +56,11 @@ export function createNewMessageEmail(
   const textContent = `
 Hi ${recipientName},
 
-You have a new message from ${senderName} on Boorkin Industries.
+You have a new message from ${senderName} on Borkin Industries.
 
 NEW MESSAGE:
 From: ${senderName}
-Sent: ${new Date(message.timestamp).toLocaleString()}
+Sent: ${formatSentTime(message.timestamp)}
 
 "${message.text}"
 
@@ -72,7 +72,7 @@ You're receiving this email because you have message notifications enabled.
 You can manage your notification preferences by logging into your account.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {

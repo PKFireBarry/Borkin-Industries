@@ -3,10 +3,7 @@ import Stripe from 'stripe'
 import { deleteDoc, doc } from 'firebase/firestore'
 import { db } from '@/firebase'
 import { bookingForCaller } from '@/lib/auth/api-guard'
-import {
-  removeGigDatesFromContractorCalendar,
-  removeGigTimeFromContractorCalendar,
-} from '@/lib/firebase/contractors'
+import { removeBookingFromCalendar } from '@/lib/firebase/contractors'
 import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
@@ -33,11 +30,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (booking.status === 'approved') {
-      if (booking.time?.startTime && booking.time?.endTime) {
-        await removeGigTimeFromContractorCalendar(booking.contractorId, booking.startDate, booking.endDate, booking.time)
-      } else {
-        await removeGigDatesFromContractorCalendar(booking.contractorId, booking.startDate, booking.endDate)
-      }
+      await removeBookingFromCalendar(booking.contractorId, booking)
     }
 
     await deleteDoc(doc(db, 'bookings', booking.id))

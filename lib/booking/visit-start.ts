@@ -5,7 +5,7 @@ import { BUSINESS_TIME_ZONE } from './pricing'
 type Visit = { startDate?: string; time?: { startTime?: string } | null }
 
 /** The business time zone's offset from UTC at a moment, in milliseconds. */
-function zoneOffset(at: number) {
+export function zoneOffset(at: number) {
   const wall = new Intl.DateTimeFormat('sv-SE', {
     timeZone: BUSINESS_TIME_ZONE,
     year: 'numeric', month: '2-digit', day: '2-digit',
