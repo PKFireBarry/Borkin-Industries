@@ -6,7 +6,6 @@ import {
   getDocs, 
   setDoc, 
   updateDoc, 
-  deleteDoc, 
   query, 
   where, 
   orderBy, 
@@ -85,24 +84,40 @@ export async function getCoupon(id: string): Promise<Coupon | null> {
   }
 }
 
-/**
- * Gets a coupon by code
- */
-export async function getCouponByCode(code: string): Promise<Coupon | null> {
+/** Every coupon that has had this code, deleted ones included. */
+async function couponsWithCode(code: string): Promise<Coupon[]> {
   try {
     const couponsRef = collection(db, 'coupons')
     const q = query(couponsRef, where('code', '==', code.toUpperCase()))
     const snapshot = await getDocs(q)
-    
-    if (snapshot.empty) {
-      return null
-    }
-    
-    return snapshot.docs[0].data() as Coupon
+    return snapshot.docs.map(doc => doc.data() as Coupon)
   } catch (error) {
     console.error(`Error fetching coupon by code ${code}:`, error)
     throw new Error('Failed to fetch coupon by code')
   }
+}
+
+/**
+ * Gets a coupon by code
+ */
+export async function getCouponByCode(code: string): Promise<Coupon | null> {
+  return (await couponsWithCode(code)).find((coupon) => !coupon.deletedAt) || null
+}
+
+/**
+ * The coupon a booking was made with, even if it has since been deleted. A code
+ * can be used again after a delete, so the one that existed when the booking was
+ * made comes first.
+ */
+export async function getBookedCoupon(code: string, bookedAt?: string): Promise<Coupon | null> {
+  const all = await couponsWithCode(code)
+  const then = bookedAt
+    ? all.find((c) => c.deletedAt && c.createdAt <= bookedAt && bookedAt < c.deletedAt)
+    : undefined
+  const latestDeleted = all
+    .filter((c) => c.deletedAt)
+    .sort((a, b) => b.deletedAt!.localeCompare(a.deletedAt!))[0]
+  return then || all.find((c) => !c.deletedAt) || latestDeleted || null
 }
 
 /**
@@ -114,7 +129,7 @@ export async function getAllCoupons(): Promise<Coupon[]> {
     const q = query(couponsRef, orderBy('createdAt', 'desc'))
     const snapshot = await getDocs(q)
     
-    return snapshot.docs.map(doc => doc.data() as Coupon)
+    return snapshot.docs.map(doc => doc.data() as Coupon).filter(coupon => !coupon.deletedAt)
   } catch (error) {
     console.error('Error fetching all coupons:', error)
     throw new Error('Failed to fetch coupons')
@@ -178,12 +193,14 @@ export async function updateCoupon(id: string, data: UpdateCouponData): Promise<
 }
 
 /**
- * Deletes a coupon
+ * Deletes a coupon. The record stays, switched off and hidden, so bookings made
+ * with it can still be edited at their discounted price.
  */
 export async function deleteCoupon(id: string): Promise<void> {
   try {
     const couponRef = doc(db, 'coupons', id)
-    await deleteDoc(couponRef)
+    const now = new Date().toISOString()
+    await updateDoc(couponRef, { isActive: false, deletedAt: now, updatedAt: now })
   } catch (error) {
     console.error(`Error deleting coupon ${id}:`, error)
     throw new Error('Failed to delete coupon')

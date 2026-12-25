@@ -619,6 +619,7 @@ function CouponCard({
                           <Button
               variant="outline"
               onClick={() => onCopy(coupon.code)}
+              aria-label="Copy code"
             >
               <Copy className="w-4 h-4" />
             </Button>
@@ -629,18 +630,21 @@ function CouponCard({
             <Button
               variant="outline"
               onClick={() => onViewUsage(coupon.id)}
+              aria-label="Usage history"
             >
               Usage
             </Button>
             <Button
               variant="outline"
               onClick={() => onEdit(coupon)}
+              aria-label="Edit coupon"
             >
               <Edit className="w-4 h-4" />
             </Button>
             <Button
               variant="outline"
               onClick={() => onDelete(coupon.id)}
+              aria-label="Delete coupon"
             >
               <Trash2 className="w-4 h-4" />
             </Button>

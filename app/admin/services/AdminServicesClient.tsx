@@ -188,6 +188,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="outline" 
                        onClick={() => handleEditClick(service)}
+                       aria-label={`Edit ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Edit className="h-4 w-4" />
@@ -195,6 +196,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="destructive" 
                        onClick={() => handleDeleteClick(service)}
+                       aria-label={`Delete ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Trash2 className="h-4 w-4" />
@@ -224,6 +226,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="outline" 
                        onClick={() => handleEditClick(service)}
+                       aria-label={`Edit ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Edit className="h-4 w-4" />
@@ -231,6 +234,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="destructive" 
                        onClick={() => handleDeleteClick(service)}
+                       aria-label={`Delete ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Trash2 className="h-4 w-4" />

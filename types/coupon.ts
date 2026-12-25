@@ -12,6 +12,7 @@ export interface Coupon {
   updatedAt: string // ISO date string
   usageCount: number // Track how many times this coupon has been used
   maxUsage?: number // Optional usage limit for site-wide coupons
+  deletedAt?: string // Deleted coupons are kept so bookings made with them keep the discount
 }
 
 export interface CouponUsage {
