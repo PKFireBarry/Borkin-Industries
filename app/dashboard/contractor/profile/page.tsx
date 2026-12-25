@@ -21,6 +21,7 @@ import type { Coupon } from '@/types/coupon';
 import { ContractorProfileServiceManager } from './components/contractor-profile-service-manager';
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import { PhotoUpload } from '@/components/PhotoUpload'
+import { accountPicture } from '@/lib/avatars'
 import { MapPin, Phone, Mail, Edit3, Save, X, Star, Award, Tag, Copy, ChevronLeft, ChevronRight, User
 } from 'lucide-react'
 import { DashboardPageContent, DashboardPageHeader, DashboardPageShell } from '../../components/dashboard-shell'
@@ -151,7 +152,7 @@ function ContractorProfilePageContent() {
             postalCode: profile.postalCode || '',
             phone: profile.phone || '',
             email: profile.email || user.primaryEmailAddress?.emailAddress || '',
-            profileImage: profile.profileImage || '',
+            profileImage: profile.profileImage || accountPicture(user),
             veterinarySkills: profile.veterinarySkills || [],
             experience: profile.experience || '',
             certifications: profile.certifications?.length ? profile.certifications.filter(c => c) : [''],
@@ -170,8 +171,13 @@ function ContractorProfilePageContent() {
           };
           setForm(profileData);
           setOriginalForm(profileData);
+          // Clients see the saved picture, so keep the one from the sitter's Google account.
+          if (!profile.profileImage && profileData.profileImage) {
+            updateContractorProfile(user.id, { profileImage: profileData.profileImage })
+              .catch((err) => console.warn('Account picture not saved:', err))
+          }
         } else {
-          const baseForm = {...initialContractorFormState, id: user.id, email: user.primaryEmailAddress?.emailAddress || ''};
+          const baseForm = {...initialContractorFormState, id: user.id, profileImage: accountPicture(user), email: user.primaryEmailAddress?.emailAddress || ''};
           setForm(baseForm);
           setOriginalForm(baseForm);
         }

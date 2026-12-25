@@ -1,6 +1,6 @@
 "use client"
 
-import { AVATARS } from '@/lib/avatars'
+import { AVATARS, isRealPicture } from '@/lib/avatars'
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,7 +23,7 @@ interface PhotoUploadProps {
   quality?: number // 0-1, default 0.8
   previewSize?: 'sm' | 'md' | 'lg' | 'xl'
   previewClassName?: string
-  /** Also offer the ready-made pet avatars. */
+  /** Offer the ready-made pet avatars while there is no real picture. */
   avatars?: boolean
 }
 
@@ -51,7 +51,9 @@ export function PhotoUpload({
   const [showCropper, setShowCropper] = useState(false)
   const [tempImageUrl, setTempImageUrl] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
-  const [showAvatars, setShowAvatars] = useState(false)
+  const [avatarsOpen, setShowAvatars] = useState(false)
+  const offerAvatars = avatars && !isRealPicture(preview)
+  const showAvatars = offerAvatars && avatarsOpen
 
   const handleAvatarPick = (url: string) => {
     setFile(null)
@@ -282,7 +284,7 @@ export function PhotoUpload({
         />
       </div>
       
-      {avatars && (
+      {offerAvatars && (
         <div className="space-y-3">
           {showAvatars && (
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-3">
@@ -310,7 +312,7 @@ export function PhotoUpload({
             disabled={disabled || isUploading}
             onClick={() => setShowAvatars((open) => !open)}
           >
-            {showAvatars ? 'Use a photo instead' : 'Pick an avatar instead'}
+            {showAvatars ? 'Use a photo instead' : preview?.startsWith('/avatars/') ? 'Pick another avatar' : 'No photo? Pick an avatar'}
           </Button>
         </div>
       )}
