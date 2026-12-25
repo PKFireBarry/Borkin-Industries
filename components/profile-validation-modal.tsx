@@ -19,9 +19,9 @@ export function ProfileValidationModal({ isOpen, onClose, error }: ProfileValida
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="w-[95vw] max-w-md sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border-0 shadow-2xl p-4 sm:p-6">
-        <DialogHeader className="pb-4 sm:pb-6">
-          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-amber-100 rounded-full">
+      <DialogContent className="w-[95vw] max-w-md sm:max-w-lg lg:max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border-0 shadow-2xl p-4 sm:p-6">
+        <DialogHeader className="pb-4 sm:pb-6 lg:pb-0">
+          <div className="flex items-center justify-center w-16 h-16 mx-auto mb-4 bg-amber-100 rounded-full lg:w-12 lg:h-12 lg:mb-1">
             <AlertTriangle className="w-8 h-8 text-amber-600" />
           </div>
 
@@ -34,7 +34,7 @@ export function ProfileValidationModal({ isOpen, onClose, error }: ProfileValida
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 sm:space-y-6 py-2">
+        <div className="space-y-4 sm:space-y-6 py-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3 lg:space-y-0">
           {/* Missing Fields Summary */}
           <div className="bg-slate-50 rounded-xl p-4">
             <h4 className="text-sm font-semibold text-slate-900 mb-3">Missing Information:</h4>

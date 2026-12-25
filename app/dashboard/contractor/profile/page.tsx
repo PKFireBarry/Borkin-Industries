@@ -20,7 +20,8 @@ import type { Coupon } from '@/types/coupon';
 import { ContractorProfileServiceManager } from './components/contractor-profile-service-manager';
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import { PhotoUpload } from '@/components/PhotoUpload'
-import { MapPin, Phone, Mail, Edit3, Save, X, Star, Award, Tag, Copy, ChevronLeft, ChevronRight } from 'lucide-react'
+import { MapPin, Phone, Mail, Edit3, Save, X, Star, Award, Tag, Copy, ChevronLeft, ChevronRight, User
+} from 'lucide-react'
 import { DashboardPageContent, DashboardPageHeader, DashboardPageShell } from '../../components/dashboard-shell'
 import { RailDots } from '../../components/rail-dots'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
@@ -1027,7 +1028,7 @@ function ContractorProfilePageContent() {
         <RailDots count={editSections.length} activeIndex={activeEditStep} className="mt-1" />
       </div>
 
-      <div className="hidden items-center justify-between rounded-[1.5rem] border border-slate-200 bg-white/90 px-4 py-3 shadow-sm sm:flex">
+      <div className="hidden items-center justify-between rounded-[1.5rem] border border-slate-200 bg-white/90 px-4 py-3 shadow-sm sm:flex lg:!hidden">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Profile pages</p>
           <p className="text-sm font-semibold text-slate-900">{profileDesktopEditSections[activeEditStep]?.title}</p>
@@ -1058,12 +1059,32 @@ function ContractorProfilePageContent() {
         </div>
       </div>
 
-      <div {...editSwipeHandlers} className="flex min-h-0 flex-1 flex-col gap-4">
-        <Card className={activeEditStep !== 0 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col'}>
-          <CardHeader className="pb-5">
+      <div {...editSwipeHandlers} className="flex min-h-0 flex-1 flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
+        <nav aria-label="Profile sections" className="hidden lg:flex lg:flex-col lg:gap-2">
+          {profileDesktopEditSections.map((section, index) => (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => setActiveEditStep(index)}
+              aria-current={index === activeEditStep ? 'step' : undefined}
+              className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition-colors ${
+                index === activeEditStep
+                  ? 'border-blue-200 bg-blue-50 text-slate-900 shadow-sm'
+                  : 'border-transparent text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+                {section.id === 'basic' ? <User className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}
+              </span>
+              {section.title}
+            </button>
+          ))}
+        </nav>
+        <Card className={activeEditStep !== 0 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col lg:overflow-y-auto'}>
+          <CardHeader className="pb-5 lg:pb-3">
             <CardTitle className="text-lg font-semibold text-slate-900 sm:text-xl">Basic Information</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-5 sm:min-h-0 sm:flex-1 sm:space-y-6">
+          <CardContent className="space-y-5 sm:min-h-0 sm:flex-1 sm:space-y-6 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
             <div className="w-full max-w-sm mx-auto">
               <PhotoUpload
                 label="Profile Picture"
@@ -1079,6 +1100,7 @@ function ContractorProfilePageContent() {
               {isUploadingAvatar ? <p className="mt-2 text-sm text-blue-600">Saving profile picture...</p> : null}
             </div>
 
+            <div className="space-y-5 sm:space-y-6 lg:space-y-5">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
               <div className="space-y-2">
                 <Label htmlFor="name" className="text-sm font-semibold text-slate-700">Full Name *</Label>
@@ -1117,11 +1139,12 @@ function ContractorProfilePageContent() {
                 placeholder="Tell clients about your experience, approach to pet care, and what makes you special..."
               />
             </div>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className={activeEditStep !== 1 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col'}>
-          <CardHeader className="pb-5">
+        <Card className={activeEditStep !== 1 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col lg:overflow-y-auto'}>
+          <CardHeader className="pb-5 lg:pb-3">
             <CardTitle className="text-lg font-semibold text-slate-900 sm:text-xl">Location & Service Area</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 sm:min-h-0 sm:flex-1 sm:space-y-6">
@@ -1261,9 +1284,10 @@ function ContractorProfilePageContent() {
 
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50/60">
-      <DashboardPageContent className="space-y-6 pb-8 pt-5 sm:space-y-8 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:pb-6">
+      <DashboardPageContent className="space-y-6 pb-8 pt-5 sm:space-y-8 lg:flex lg:h-[100dvh] lg:flex-col lg:space-y-4 lg:py-4">
         <DashboardPageHeader
           variant="summary"
+          className="lg:!p-4 lg:[&_p]:hidden lg:[&_.flex-wrap]:hidden"
           title="Edit Profile"
           description="Update your professional information and keep your services current for clients."
           eyebrow={
@@ -1327,8 +1351,8 @@ function ContractorProfilePageContent() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="profile" className="min-h-0 flex-1 overflow-hidden">
-            <form id="contractorProfileForm" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+          <TabsContent value="profile" className="min-h-0 flex-1 overflow-hidden data-[state=active]:lg:flex data-[state=active]:lg:flex-col">
+            <form id="contractorProfileForm" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4 lg:h-full">
               {renderProfileEditContent()}
 
               {error ? (
@@ -1342,7 +1366,7 @@ function ContractorProfilePageContent() {
                 </div>
               ) : null}
 
-              <div className="flex justify-end lg:mt-auto">
+              <div className="flex justify-end lg:hidden">
                 <Button
                   type="submit"
                   form="contractorProfileForm"
@@ -1367,13 +1391,13 @@ function ContractorProfilePageContent() {
             </form>
           </TabsContent>
 
-          <TabsContent value="services" className="min-h-0 flex-1 overflow-hidden">
+          <TabsContent value="services" className="min-h-0 flex-1 overflow-hidden lg:overflow-y-auto">
             <div className="min-h-0 pr-1">
               {renderServiceManager()}
             </div>
           </TabsContent>
 
-          <TabsContent value="coupons" className="min-h-0 flex-1 overflow-hidden">
+          <TabsContent value="coupons" className="min-h-0 flex-1 overflow-hidden lg:overflow-y-auto">
             <div className="min-h-0 pr-1">
               {renderCouponsView()}
             </div>

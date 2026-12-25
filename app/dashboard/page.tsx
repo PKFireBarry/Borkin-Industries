@@ -259,9 +259,9 @@ function DashboardHomePageContent() {
 
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50">
-      <DashboardPageContent className="space-y-4 pb-12 sm:space-y-5 lg:space-y-7">
-        <Card className="app-hero overflow-hidden rounded-[1.75rem] border-primary/10 bg-gradient-to-r from-white via-blue-50/70 to-indigo-50/70 shadow-sm">
-          <CardContent className="p-4 sm:p-6">
+      <DashboardPageContent className="space-y-4 pb-12 sm:space-y-5 lg:grid lg:grid-cols-3 lg:items-stretch lg:gap-4 lg:space-y-0 lg:pb-4">
+        <Card className="app-hero overflow-hidden lg:col-span-3 rounded-[1.75rem] border-primary/10 bg-gradient-to-r from-white via-blue-50/70 to-indigo-50/70 shadow-sm">
+          <CardContent data-slot="hero-body" className="p-4 sm:p-6">
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
                 <Badge className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary hover:bg-primary/10">
@@ -280,7 +280,7 @@ function DashboardHomePageContent() {
                   <h1 className="truncate text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
                     Welcome back, {profile?.name?.split(' ')[0] || user?.firstName || 'there'}
                   </h1>
-                  <p className="mt-1 text-sm leading-6 text-slate-600 sm:text-[15px]">Pick up where you left off with bookings, messages, and care setup.</p>
+                  <p data-slot="page-lede" className="mt-1 text-sm leading-6 text-slate-600 sm:text-[15px]">Pick up where you left off with bookings, messages, and care setup.</p>
                 </div>
               </div>
 
@@ -295,7 +295,7 @@ function DashboardHomePageContent() {
           </CardContent>
         </Card>
 
-        <Card className="border border-slate-200 bg-white shadow-sm">
+        <Card className="border border-slate-200 bg-white shadow-sm lg:col-span-2">
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -399,7 +399,7 @@ function DashboardHomePageContent() {
           </CardContent>
         </Card>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
+        <div className="grid grid-cols-1 gap-5 lg:contents">
           <Card className="border border-slate-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 shadow-sm transition-all duration-300 hover:shadow-lg">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
@@ -451,7 +451,7 @@ function DashboardHomePageContent() {
             </CardContent>
           </Card>
 
-          <Card className="border border-slate-200 bg-gradient-to-br from-purple-50 via-white to-pink-50 shadow-sm transition-all duration-300 hover:shadow-lg">
+          <Card className="border border-slate-200 bg-gradient-to-br from-purple-50 via-white to-pink-50 shadow-sm transition-all duration-300 hover:shadow-lg lg:max-h-[calc(100vh-32rem)] lg:min-h-[13rem] lg:overflow-y-auto">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-xl">
@@ -512,8 +512,8 @@ function DashboardHomePageContent() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-6">
-          <Card className="border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg">
+        <div className="grid grid-cols-1 gap-5 lg:contents">
+          <Card className="border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg lg:max-h-[calc(100vh-32rem)] lg:min-h-[13rem] lg:overflow-y-auto">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-xl">
@@ -565,7 +565,7 @@ function DashboardHomePageContent() {
             </CardContent>
           </Card>
 
-          <Card className="border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg">
+          <Card className="border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg lg:max-h-[calc(100vh-32rem)] lg:min-h-[13rem] lg:overflow-y-auto">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-xl">

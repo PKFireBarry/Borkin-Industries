@@ -249,7 +249,7 @@ export function TimeBasedAvailabilityCalendar({
 
   // Get day styling
   const getDayClassName = (iso: string) => {
-    const baseClasses = "aspect-square w-full rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 hover:shadow-md relative cursor-pointer"
+    const baseClasses = "avail-day aspect-square w-full rounded-xl text-sm font-medium transition-all duration-200 hover:scale-105 hover:shadow-md relative cursor-pointer"
 
     const isToday = iso === today
     const isSelected = selectedDate === iso
@@ -456,7 +456,7 @@ export function TimeBasedAvailabilityCalendar({
                     return null
                   })()}
                 </button>
-              ) : <div key={idx} className="aspect-square" />)}
+              ) : <div key={idx} className="avail-day aspect-square" />)}
             </div>
 
             {/* Instructions */}
@@ -475,7 +475,7 @@ export function TimeBasedAvailabilityCalendar({
       </div>
 
       {/* Sidebar */}
-      <div className="space-y-4 lg:space-y-3">
+      <div className="space-y-4 lg:max-h-[calc(100vh-14rem)] lg:space-y-3 lg:overflow-y-auto">
         {selectionMode === 'range' && rangeStart && rangeEnd ? (
           <RangeBlockingManager
             rangeStart={rangeStart}

@@ -407,8 +407,9 @@ function ContractorDashboardHomeContent() {
 
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50/70">
-      <DashboardPageContent className="space-y-6 pb-12 lg:space-y-8">
+      <DashboardPageContent className="space-y-6 pb-12 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:space-y-0 lg:pb-4">
         <DashboardPageHeader
+          className="lg:col-span-3"
           variant="summary"
           title={`Welcome back, ${firstName}`}
           description="Review recent gigs, payout readiness, and client feedback from one contractor dashboard."
@@ -432,7 +433,7 @@ function ContractorDashboardHomeContent() {
         />
 
         {/* Recent Gigs Section */}
-        <Card className="border border-slate-200 bg-white shadow-sm">
+        <Card className="border border-slate-200 bg-white shadow-sm lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto">
           <CardHeader className="pb-3 sm:pb-4">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-xl">
@@ -658,7 +659,7 @@ function ContractorDashboardHomeContent() {
         </Dialog>
 
         {/* Main Content Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:gap-8 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:contents">
           {/* Recent Reviews Card */}
           <Card className="border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg">
             <CardHeader className="pb-3 sm:pb-4">

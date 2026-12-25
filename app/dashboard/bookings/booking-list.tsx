@@ -1586,7 +1586,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
               closeAriaLabel="Close cancel booking modal"
               className="px-0 pb-4 pt-0 sm:px-0"
             />
-            <div className="mx-auto mb-4 mt-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 sm:h-16 sm:w-16">
+            <div className="mx-auto mb-4 mt-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 sm:h-16 sm:w-16 lg:my-2 lg:h-12 lg:w-12">
               <svg className="h-6 w-6 text-red-600 sm:h-8 sm:w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
               </svg>
@@ -1682,8 +1682,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
             return (
               <div className="flex h-full min-h-0 flex-col">
-                <div className="booking-detail-scroll flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6" ref={detailScrollRef} onTouchStart={handleDetailTouchStart} onTouchMove={handleDetailTouchMove} onTouchEnd={handleDetailTouchEnd}>
-                  <section className="space-y-4 sm:space-y-6">
+                <div className="booking-detail-scroll flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:p-4" ref={detailScrollRef} onTouchStart={handleDetailTouchStart} onTouchMove={handleDetailTouchMove} onTouchEnd={handleDetailTouchEnd}>
+                  <section className="space-y-4 sm:space-y-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:space-y-0">
                     <div className="sm:hidden">
                       <div className="flex items-start justify-between gap-3 rounded-[1.5rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-3.5 shadow-sm">
                         <div className="min-w-0">
@@ -1721,12 +1721,17 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-6 shadow-sm sm:block">
+                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-6 shadow-sm sm:block lg:col-span-3 lg:px-5 lg:py-3">
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">Booking details</p>
                           <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{getServiceNames(detailBooking)}</h2>
-                          <p className="mt-2 text-sm text-slate-600">Complete information about your booking</p>
+                          <p className="mt-2 text-sm text-slate-600 lg:hidden">Complete information about your booking</p>
+                          <div className="mt-2 hidden flex-wrap items-center gap-3 lg:flex">
+                            <DashboardStatusBadge status={detailBooking.status} />
+                            <span className="text-sm font-medium capitalize text-slate-600">Payment: {detailBooking.paymentStatus}</span>
+                            <span className="text-sm text-slate-500">Booking #{detailBooking.id.slice(-8)}</span>
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -1739,8 +1744,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 0 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm sm:p-5">
+                    <div className={cn(detailStep !== 0 && 'hidden sm:block', 'lg:hidden')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm sm:p-5 lg:p-4">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex items-center gap-4">
                             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm sm:h-11 sm:w-11">
@@ -1763,9 +1768,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 1 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 1 && 'hidden sm:block', 'lg:col-start-1 lg:row-start-2')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 sm:h-10 sm:w-10">
                             <Clock className="h-4.5 w-4.5 text-blue-600 sm:h-5 sm:w-5" />
                           </div>
@@ -1784,9 +1789,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 2 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 2 && 'hidden sm:block', 'lg:col-start-1 lg:row-start-3')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-green-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -1819,9 +1824,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 3 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 3 && 'hidden sm:block', 'lg:col-start-3 lg:row-start-2')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-orange-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -1842,9 +1847,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 4 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-5 flex items-center gap-3">
+                    <div className={cn(detailStep !== 4 && 'hidden sm:block', 'lg:col-start-2 lg:row-span-2 lg:row-start-2')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-5 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 sm:h-10 sm:w-10">
                             <Package className="h-4.5 w-4.5 text-emerald-600 sm:h-5 sm:w-5" />
                           </div>
@@ -1893,9 +1898,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 5 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 5 && 'hidden sm:block', 'lg:col-start-3 lg:row-start-3')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-indigo-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
@@ -1903,7 +1908,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                           <h4 className="text-base font-semibold text-slate-900 sm:text-lg">Payment & Actions</h4>
                         </div>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-1 lg:gap-3">
                           <div>
                             <p className="mb-1.5 text-xs font-medium text-slate-500 sm:text-sm">Payment Method</p>
                             <div className="rounded-xl bg-slate-50 p-3">
@@ -1917,7 +1922,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             </div>
                           </div>
                         </div>
-                        <div className="mt-6 border-t border-slate-200 pt-6">
+                        <div className="mt-6 border-t border-slate-200 pt-6 lg:mt-3 lg:pt-3">
                           <a
                             href={getGoogleCalendarUrl(detailBooking, contractorNameById(detailBooking.contractorId), petNames)}
                             target="_blank"
@@ -2010,14 +2015,14 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
             return (
               <div className="flex h-full min-h-0 flex-col">
-                <div className="edit-booking-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6" ref={editScrollRef}>
-                  <div className="space-y-4 sm:space-y-6">
-                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-emerald-50/70 to-blue-50/50 p-6 shadow-sm sm:block">
+                <div className="edit-booking-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:p-4" ref={editScrollRef}>
+                  <div className={cn('space-y-4 sm:space-y-6 lg:grid lg:items-start lg:gap-4 lg:space-y-0', editServicesModal.booking.status === 'pending' ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]')}>
+                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-emerald-50/70 to-blue-50/50 p-6 shadow-sm sm:block lg:col-span-full lg:px-5 lg:py-2">
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Edit booking</p>
                           <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Edit your booking</h2>
-                          <p className="mt-2 text-sm text-slate-600">
+                          <p className="mt-2 text-sm text-slate-600 lg:hidden">
                             {editServicesModal.booking.status === 'pending'
                               ? 'Update services, dates, and times for your booking'
                               : 'Adjust end date and time for your booking'}
@@ -2054,20 +2059,20 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                     </div>
 
                     {editModalWarning ? (
-                      <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4">
+                      <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 lg:col-span-full lg:p-3">
                         <span className="text-sm font-medium text-amber-800">{editModalWarning}</span>
                       </div>
                     ) : null}
 
                     {editServicesError ? (
-                      <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-4">
+                      <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-4 lg:col-span-full lg:p-3">
                         <span className="text-sm font-medium text-red-800">{editServicesError}</span>
                       </div>
                     ) : null}
 
-                    <div className={currentStepKey !== 'schedule' ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-                        <div className="mb-5 flex items-center gap-3">
+                    <div className={cn(currentStepKey !== 'schedule' && 'hidden sm:block', 'lg:col-start-1 lg:row-span-2')}>
+                      <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:p-4">
+                        <div className="mb-5 flex items-center gap-3 lg:mb-2">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-purple-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 0V6a2 2 0 012-2h4a2 2 0 012 2v1m-6 0h8m-8 0H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-2" />
@@ -2075,7 +2080,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                           <div>
                             <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Schedule</h3>
-                            <p className="text-sm text-slate-600">Adjust your service dates and times.</p>
+                            <p data-slot="section-lede" className="text-sm text-slate-600">Adjust your service dates and times.</p>
                           </div>
                         </div>
 
@@ -2085,7 +2090,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                         ) : null}
 
-                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-8">
+                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-4">
                           <div>
                             <DateRangePicker
                               value={{ startDate: editStartDate, endDate: editEndDate }}
@@ -2129,19 +2134,19 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                     </div>
 
                     {editServicesModal.booking.status === 'pending' ? (
-                      <div className={currentStepKey !== 'services' ? 'hidden sm:block' : ''}>
-                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-                        <div className="mb-5 flex items-center gap-3">
+                      <div className={cn(currentStepKey !== 'services' && 'hidden sm:block', 'lg:col-start-2 lg:row-span-2')}>
+                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:p-4">
+                        <div className="mb-5 flex items-center gap-3 lg:mb-2">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 sm:h-10 sm:w-10">
                             <Package className="h-4.5 w-4.5 text-emerald-600 sm:h-5 sm:w-5" />
                           </div>
                           <div>
                             <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Services</h3>
-                            <p className="text-sm text-slate-600">Choose the services you want to keep on this booking.</p>
+                            <p data-slot="section-lede" className="text-sm text-slate-600">Choose the services you want to keep on this booking.</p>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:max-h-[calc(100vh-26rem)] lg:grid-cols-1 lg:gap-2 lg:overflow-y-auto">
                           {editServicesOptions.map((offering: any) => {
                             const checked = editServices.some((s: any) => s.serviceId === offering.serviceId)
                             const platformService = platformServices.find(ps => ps.id === offering.serviceId)
@@ -2184,10 +2189,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     ) : null}
 
-                    <div className={currentStepKey !== 'review' ? 'hidden sm:block' : ''}>
+                    <div className={cn(currentStepKey !== 'review' && 'hidden sm:block', editServicesModal.booking.status === 'pending' ? 'lg:col-start-3' : 'lg:col-start-2')}>
                       <div className="space-y-4">
-                        <div className="rounded-[1.75rem] border border-blue-200/60 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-5 shadow-sm sm:p-6">
-                          <div className="mb-5 flex items-center gap-3">
+                        <div className="rounded-[1.75rem] border border-blue-200/60 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-5 shadow-sm sm:p-6 lg:p-4">
+                          <div className="mb-5 flex items-center gap-3 lg:mb-2">
                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 sm:h-10 sm:w-10">
                               <svg className="h-4.5 w-4.5 text-blue-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2195,11 +2200,11 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             </div>
                             <div>
                               <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Review changes</h3>
-                              <p className="text-sm text-slate-600">Check pricing and schedule before continuing.</p>
+                              <p data-slot="section-lede" className="text-sm text-slate-600">Check pricing and schedule before continuing.</p>
                             </div>
                           </div>
 
-                          <div className="space-y-3">
+                          <div className="space-y-3 lg:space-y-1.5">
                             <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
                               <span className="text-sm font-medium text-slate-700">Duration</span>
                               <span className="text-sm font-bold text-blue-800">{editNumDays} day{editNumDays !== 1 ? 's' : ''}</span>
@@ -2231,8 +2236,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                         </div>
 
                         {editServicesModal.booking.status === 'pending' ? (
-                          <div className="rounded-[1.75rem] border border-green-200/60 bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-4 shadow-sm sm:p-6">
-                            <div className="mb-4 flex items-center gap-3 sm:mb-6">
+                          <div className="rounded-[1.75rem] border border-green-200/60 bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-4 shadow-sm sm:p-6 lg:p-4">
+                            <div className="mb-4 flex items-center gap-3 sm:mb-6 lg:mb-2">
                               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100 sm:h-10 sm:w-10">
                                 <svg className="h-4.5 w-4.5 text-green-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2240,7 +2245,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </div>
                               <div>
                                 <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Have a Coupon?</h3>
-                                <p className="text-xs text-slate-600 sm:text-sm">Enter your coupon code to update the booking total.</p>
+                                <p data-slot="section-lede" className="text-xs text-slate-600 sm:text-sm">Enter your coupon code to update the booking total.</p>
                               </div>
                             </div>
 
@@ -2283,9 +2288,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={currentStepKey !== 'confirm' ? 'hidden sm:block' : ''}>
+                    <div className={cn(currentStepKey !== 'confirm' && 'hidden sm:block', 'lg:col-span-full')}>
                       <div className="space-y-4">
-                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 text-center shadow-sm sm:p-6">
+                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 text-center shadow-sm sm:p-6 lg:rounded-2xl lg:p-2">
                           {editSuccess ? (
                             <div className="relative overflow-hidden rounded-[1.5rem] border border-green-200 bg-gradient-to-br from-green-50 via-white to-emerald-100 px-4 py-8">
                               <div className="absolute left-6 top-6 h-2 w-2 animate-ping rounded-full bg-pink-400" />
@@ -2301,16 +2306,16 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               <p className="mt-2 text-sm text-slate-600">Your booking updates were applied successfully.</p>
                             </div>
                           ) : (
-                            <>
-                              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                            <div className="lg:flex lg:items-center lg:justify-between lg:gap-4 lg:px-2">
+                              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-700 lg:hidden">
                                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                               </div>
-                              <h3 className="mt-4 text-lg font-semibold text-slate-900">Ready to save?</h3>
-                              <p className="mt-2 text-sm text-slate-600">Tap Save Changes only when the updated services, dates, and pricing look correct.</p>
+                              <h3 className="mt-4 text-lg font-semibold text-slate-900 lg:mt-0 lg:text-base">Ready to save?</h3>
+                              <p className="mt-2 text-sm text-slate-600 lg:mr-auto lg:mt-0">Tap Save Changes only when the updated services, dates, and pricing look correct.</p>
 
-                              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
+                              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center lg:mt-0">
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -2328,7 +2333,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                   {isEditServicesPending ? 'Saving...' : 'Save Changes'}
                                 </Button>
                               </div>
-                            </>
+                            </div>
                           )}
                         </div>
 

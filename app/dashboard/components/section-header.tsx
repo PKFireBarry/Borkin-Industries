@@ -47,7 +47,7 @@ export function SectionHeader({
       </div>
       <div>
         <TitleTag className={cn('text-base font-semibold text-slate-900 sm:text-lg', titleClassName)}>{title}</TitleTag>
-        {description ? <p className={cn('mt-1 text-xs text-slate-600 sm:text-sm', descriptionClassName)}>{description}</p> : null}
+        {description ? <p data-slot="section-lede" className={cn('mt-1 text-xs text-slate-600 sm:text-sm', descriptionClassName)}>{description}</p> : null}
       </div>
     </div>
   )

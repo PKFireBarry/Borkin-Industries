@@ -72,7 +72,7 @@ function BookingsPageContent() {
 
   return (
     <DashboardPageShell>
-      <DashboardPageContent className="space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6">
+      <DashboardPageContent className="space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6 lg:pb-0">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6">
           <DashboardPageHeader
             variant="summary"
@@ -158,7 +158,7 @@ function BookingsPageContent() {
             <DialogDescription id="newBookingDescription" className="sr-only">
               Create a new booking request for pet care services.
             </DialogDescription>
-            <div className="h-full min-h-0">
+            <div className="flex h-full min-h-0 flex-col">
               <BookingRequestForm 
                 onSuccess={handleNewBookingSuccess}
                 onClose={() => setIsNewBookingOpen(false)}

@@ -31,6 +31,7 @@ import {
 interface ProfileFormProps {
   initialProfile: Client | null
   isEditing?: boolean
+  onEditingChange?: (editing: boolean) => void
 }
 
 interface ProfileFormState {
@@ -111,7 +112,7 @@ function FieldDisplay({
   )
 }
 
-export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
+export function ProfileForm({ initialProfile, isEditing, onEditingChange }: ProfileFormProps) {
   const { user } = useUser()
   const formRef = useRef<HTMLFormElement>(null)
   const [form, setForm] = useState<ProfileFormState>(() => buildForm(initialProfile, user?.imageUrl))
@@ -130,7 +131,15 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
   }, [initialProfile, user])
 
   useEffect(() => {
-    const handleEnterEdit = () => setEditing(true)
+    onEditingChange?.(editing)
+    if (editing) window.scrollTo(0, 0)
+  }, [editing, onEditingChange])
+
+  useEffect(() => {
+    const handleEnterEdit = () => {
+      setActiveStep(0)
+      setEditing(true)
+    }
     window.addEventListener('borkin-profile-enter-edit', handleEnterEdit)
     return () => window.removeEventListener('borkin-profile-enter-edit', handleEnterEdit)
   }, [])
@@ -198,6 +207,12 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Only one section is on screen at a time, so check the required ones here.
+    if (!form.name.trim() || !form.phone.trim() || !form.email.trim()) {
+      setActiveStep(0)
+      setError('Add your name, phone number and email before saving.')
+      return
+    }
     setIsSaving(true)
     setError(null)
     setSuccess(false)
@@ -274,7 +289,7 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
   const renderSectionFields = (sectionId: SectionId) => {
     if (sectionId === 'personal') {
       return (
-        <>
+        <div className="space-y-5 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
           <div className="rounded-[1.75rem] border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
             <PhotoUpload
               label=""
@@ -293,6 +308,7 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
             </div>
           </div>
 
+          <div className="space-y-5">
           <div className="grid gap-5 md:grid-cols-2">
             <FormField label="Full Name" htmlFor="name" required>
               <Input
@@ -342,11 +358,12 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
               value={form.bio}
               onChange={handleChange}
               placeholder="Tell us a bit about yourself and your pets..."
-              rows={5}
+              rows={4}
               className="rounded-2xl border-slate-200 bg-white resize-none"
             />
           </FormField>
-        </>
+          </div>
+        </div>
       )
     }
 
@@ -631,16 +648,16 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50">
-      <div className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur-sm">
-        <div className="w-full px-4 py-3 sm:px-6 lg:px-8 lg:py-5">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50 lg:flex lg:h-[100dvh] lg:min-h-0 lg:flex-col">
+      <div className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 backdrop-blur-sm lg:static">
+        <div className="w-full px-4 py-3 sm:px-6 lg:px-8 lg:py-4">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-slate-900 lg:text-3xl">Edit Profile</h1>
               <p className="mt-1 text-sm text-slate-600 lg:text-base">Update your personal, location, and emergency information.</p>
             </div>
 
-            <div className="hidden xl:flex xl:flex-wrap xl:gap-2">
+            <div className="hidden lg:flex lg:flex-wrap lg:gap-2">
               <Button type="button" variant="outline" size="pillSm" onClick={handleCancel} leftIcon={<X className="h-4 w-4" />}>
                 Cancel
               </Button>
@@ -659,7 +676,7 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
         </div>
       </div>
 
-      <div className="w-full px-4 py-8 sm:px-6 lg:px-8">
+      <div className="w-full px-4 py-8 sm:px-6 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:px-8 lg:py-5">
         {error && (
           <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
             {error}
@@ -672,112 +689,107 @@ export function ProfileForm({ initialProfile, isEditing }: ProfileFormProps) {
           </div>
         )}
 
-        <form id="clientProfileForm" ref={formRef} onSubmit={handleSubmit} className="space-y-6">
-          <div className="xl:hidden">
-            <Card className={`rounded-[2rem] border bg-gradient-to-br ${activeSection.accent} shadow-sm`}>
-              <CardHeader className="pb-3">
+        <form
+          id="clientProfileForm"
+          ref={formRef}
+          onSubmit={handleSubmit}
+          noValidate
+          className="lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-6"
+        >
+          <nav aria-label="Profile sections" className="hidden lg:flex lg:min-h-0 lg:flex-col lg:gap-2 lg:overflow-y-auto">
+            {sections.map((section, index) => (
+              <button
+                key={section.id}
+                type="button"
+                onClick={() => setActiveStep(index)}
+                aria-current={index === activeStep ? 'step' : undefined}
+                className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition-colors ${
+                  index === activeStep
+                    ? `bg-gradient-to-br ${section.accent} text-slate-900 shadow-sm`
+                    : 'border-transparent text-slate-600 hover:bg-white hover:text-slate-900'
+                }`}
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">{section.icon}</span>
+                {section.title}
+              </button>
+            ))}
+          </nav>
+
+          <Card className={`rounded-[2rem] border bg-gradient-to-br ${activeSection.accent} shadow-sm lg:flex lg:min-h-0 lg:flex-col`}>
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between gap-3 lg:hidden">
+                <Badge className="border-white/70 bg-white/80 text-slate-700">
+                  Step {activeStep + 1} of {sections.length}
+                </Badge>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={handleCancel}
+                  aria-label="Stop editing"
+                  className="h-9 w-9 rounded-full border-white/80 bg-white/80 text-slate-600 shadow-sm"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="mt-2 flex items-start gap-3 lg:mt-0">
+                <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white text-slate-700 shadow-sm">
+                  {activeSection.icon}
+                </div>
+                <div>
+                  <CardTitle className="text-lg font-semibold text-slate-900">{activeSection.title}</CardTitle>
+                  <p className="mt-1 text-xs text-slate-600 lg:text-sm">{activeSection.description}</p>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent
+              className="space-y-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+              onTouchStart={handleStepTouchStart}
+              onTouchMove={handleStepTouchMove}
+              onTouchEnd={handleStepTouchEnd}
+            >
+              <div className="min-h-[30rem] space-y-5 lg:min-h-0">
+                {renderSectionFields(activeSection.id)}
+              </div>
+
+              <div className="rounded-2xl border border-white/80 bg-white/70 p-3 lg:hidden">
+                <div className="mb-2 flex gap-2">
+                  {sections.map((section, index) => (
+                    <div
+                      key={section.id}
+                      className={`h-2 flex-1 rounded-full ${index === activeStep ? 'bg-primary' : 'bg-slate-200'}`}
+                    />
+                  ))}
+                </div>
+
                 <div className="flex items-center justify-between gap-3">
-                  <Badge className="border-white/70 bg-white/80 text-slate-700">
-                    Step {activeStep + 1} of {sections.length}
-                  </Badge>
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
-                    onClick={handleCancel}
-                    className="h-9 w-9 rounded-full border-white/80 bg-white/80 text-slate-600 shadow-sm"
+                    size="pillSm"
+                    onClick={handlePreviousStep}
+                    disabled={activeStep === 0}
+                    leftIcon={<ChevronLeft className="h-4 w-4" />}
                   >
-                    <X className="h-4 w-4" />
+                    Back
+                  </Button>
+
+                  <Button
+                    type="button"
+                    variant="petCta"
+                    size="pillSm"
+                    onClick={handleMobilePrimaryAction}
+                    disabled={isSaving}
+                    leftIcon={activeStep === sections.length - 1 ? <Save className="h-4 w-4" /> : undefined}
+                    rightIcon={activeStep < sections.length - 1 ? <ChevronRight className="h-4 w-4" /> : undefined}
+                  >
+                    {activeStep < sections.length - 1 ? 'Next Section' : isSaving ? 'Saving...' : 'Save Profile'}
                   </Button>
                 </div>
-                <div className="mt-2 flex items-start gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-white text-slate-700 shadow-sm">
-                    {activeSection.icon}
-                  </div>
-                  <div>
-                    <CardTitle className="text-lg font-semibold text-slate-900">{activeSection.title}</CardTitle>
-                    <p className="mt-1 text-xs text-slate-600">{activeSection.description}</p>
-                  </div>
-                </div>
-              </CardHeader>
-
-              <CardContent className="space-y-5" onTouchStart={handleStepTouchStart} onTouchMove={handleStepTouchMove} onTouchEnd={handleStepTouchEnd}>
-                <div className="min-h-[30rem] space-y-5">
-                  {renderSectionFields(activeSection.id)}
-                </div>
-
-                <div className="rounded-2xl border border-white/80 bg-white/70 p-3">
-                  <div className="mb-2 flex gap-2">
-                    {sections.map((section, index) => (
-                      <div
-                        key={section.id}
-                        className={`h-2 flex-1 rounded-full ${index === activeStep ? 'bg-primary' : 'bg-slate-200'}`}
-                      />
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="pillSm"
-                      onClick={handlePreviousStep}
-                      disabled={activeStep === 0}
-                      leftIcon={<ChevronLeft className="h-4 w-4" />}
-                    >
-                      Back
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="petCta"
-                      size="pillSm"
-                      onClick={handleMobilePrimaryAction}
-                      disabled={isSaving}
-                      leftIcon={activeStep === sections.length - 1 ? <Save className="h-4 w-4" /> : undefined}
-                      rightIcon={activeStep < sections.length - 1 ? <ChevronRight className="h-4 w-4" /> : undefined}
-                    >
-                      {activeStep < sections.length - 1 ? 'Next Section' : isSaving ? 'Saving...' : 'Save Profile'}
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          <div className="hidden xl:block">
-          <div className="grid grid-cols-12 gap-6">
-              {sections.map((section, index) => (
-                <Card
-                  key={section.id}
-                  className={`rounded-[2rem] border bg-gradient-to-br ${section.accent} shadow-sm ${
-                    index === 0
-                      ? 'col-span-7'
-                      : index === 1
-                        ? 'col-span-5'
-                        : index === 2
-                          ? 'col-span-5'
-                          : index === 3
-                            ? 'col-span-7'
-                            : 'col-span-12'
-                  }`}
-                >
-                  <CardHeader className="pb-4">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-slate-700 shadow-sm">
-                        {section.icon}
-                      </div>
-                      <div>
-                        <CardTitle className="text-xl font-semibold text-slate-900">{section.title}</CardTitle>
-                        <p className="mt-1 text-sm text-slate-600">{section.description}</p>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-5">{renderSectionFields(section.id)}</CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
+              </div>
+            </CardContent>
+          </Card>
         </form>
       </div>
     </div>

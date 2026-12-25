@@ -1297,7 +1297,7 @@ function ContractorGigsPageContent() {
                 closeAriaLabel="Close gig details"
               />
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-6">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:p-4">
                 {isDetailLoading ? (
                   <div className="flex min-h-[400px] flex-col items-center justify-center py-16">
                     <div className="mb-6 rounded-full bg-primary/10 p-4">
@@ -1307,8 +1307,8 @@ function ContractorGigsPageContent() {
                     <p className="text-sm text-slate-600">Fetching gig information and client details...</p>
                   </div>
                 ) : detailGig ? (
-                  <section className="space-y-6 sm:space-y-8">
-                    <div className="flex flex-wrap items-center gap-2.5 rounded-[1.5rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm">
+                  <section className="space-y-6 sm:space-y-8 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:space-y-0">
+                    <div className="flex flex-wrap items-center gap-2.5 rounded-[1.5rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm lg:col-span-3 lg:row-start-1 lg:p-1.5">
                       <StatusBadge status={detailGig.status} />
                       <div className={`rounded-full px-2.5 py-1 text-[11px] font-semibold sm:px-3 sm:text-sm ${detailGig.paymentStatus === 'paid'
                         ? 'bg-green-100 text-green-800'
@@ -1324,7 +1324,7 @@ function ContractorGigsPageContent() {
 
                 {/* Client Information */}
                 {clientProfile && (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 lg:col-start-1 lg:row-start-2 lg:p-4">
                     {(() => {
                       const clientAddress = getClientLocationLabel(clientProfile)
                       const googleMapsUrl = getGoogleMapsUrl(clientAddress, clientLatLng)
@@ -1332,7 +1332,7 @@ function ContractorGigsPageContent() {
 
                       return (
                         <>
-                    <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2 lg:mb-2">
                       <span className="w-5 h-5 flex items-center justify-center">👤</span>
                       Client Information
                     </h3>
@@ -1366,7 +1366,7 @@ function ContractorGigsPageContent() {
                     </div>
 
                     {(clientProfile.emergencyContact?.name || clientProfile.petCareProvider?.name || clientProfile.emergencyClinic?.name) ? (
-                      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+                      <div className="mt-4 grid gap-3 lg:mt-3 lg:gap-2">
                         {clientProfile.emergencyContact?.name ? (
                           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
                             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-600">Emergency Contact</p>
@@ -1437,7 +1437,7 @@ function ContractorGigsPageContent() {
                 )}
                 {/* Map Section */}
                 {(contractorLatLng && clientLatLng) && (
-                  <div className="w-full h-48 sm:h-64 mb-2 relative rounded-xl overflow-hidden border border-slate-200">
+                  <div className="w-full h-48 sm:h-64 mb-2 lg:mt-3 lg:h-32 relative rounded-xl overflow-hidden border border-slate-200">
                     <ContractorMap
                       lat={contractorLatLng.lat}
                       lng={contractorLatLng.lng}
@@ -1458,14 +1458,14 @@ function ContractorGigsPageContent() {
                   </div>
                 )}
                 {/* Service Details & Payment */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
-                  <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:p-4">
+                  <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2 lg:mb-2">
                     <Package className="w-5 h-5 text-primary" />
                     Service Details & Payment
                   </h3>
 
                   {/* Service Overview */}
-                  <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4 mb-4">
+                  <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4 mb-4 lg:mb-2 lg:p-2.5">
                     <div className="space-y-3">
                       <div className="flex items-start gap-3">
                         <Package className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
@@ -1482,10 +1482,10 @@ function ContractorGigsPageContent() {
                     </div>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-4 lg:space-y-2">
                     {/* Service Items */}
                     {detailGig.services && detailGig.services.length > 0 ? detailGig.services.map((service, idx) => (
-                      <div key={idx} className="flex flex-col sm:flex-row sm:justify-between sm:items-center bg-slate-50 rounded-xl px-3 sm:px-4 py-3 gap-2">
+                      <div key={idx} className="flex flex-col sm:flex-row sm:justify-between sm:items-center bg-slate-50 rounded-xl px-3 sm:px-4 py-3 gap-2 lg:py-1.5">
                         <div className="flex flex-col">
                           <span className="font-semibold text-sm sm:text-base text-slate-900 break-words">{service.name || service.serviceId}</span>
                           <span className="text-xs sm:text-sm text-slate-600">
@@ -1501,7 +1501,7 @@ function ContractorGigsPageContent() {
                     )}
 
                     {/* Payment Summary with Collapsible Breakdown */}
-                    <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4">
+                    <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4 lg:p-2.5">
                       {/* Coupon Information */}
                       {detailGig.couponCode && (
                         <div className="mb-3 p-3 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border border-green-200">
@@ -1540,7 +1540,7 @@ function ContractorGigsPageContent() {
                 </div>
                 {/* Pet Information */}
                 {bookedPetsDetails.length > 0 && (
-                  <div className="space-y-4">
+                  <div className="space-y-4 lg:col-start-3 lg:row-span-2 lg:row-start-2">
                     <div className="flex items-center gap-3">
                       <div className="flex items-center justify-center w-8 h-8 bg-gradient-to-br from-amber-100 to-orange-100 rounded-lg flex-shrink-0">
                         <PawPrint className="w-4 h-4 text-amber-600" />
@@ -1560,7 +1560,7 @@ function ContractorGigsPageContent() {
                               onClick={() => setExpandedPetIndex(isExpanded ? -1 : index)}
                             >
                               <Avatar className="w-12 h-12 sm:w-14 sm:h-14 border-2 border-white shadow-md ring-2 ring-slate-200/60 flex-shrink-0">
-                                <AvatarImage src={pet.photoUrl || '/avatars/default-pet.png'} alt={pet.name} className="object-cover" />
+                                <AvatarImage src={pet.photoUrl || ''} alt={pet.name} className="object-cover" />
                                 <AvatarFallback className="bg-gradient-to-br from-amber-100 to-orange-100 text-amber-700 text-base sm:text-lg font-semibold">
                                   {pet.name ? pet.name[0].toUpperCase() : 'P'}
                                 </AvatarFallback>
@@ -1604,7 +1604,7 @@ function ContractorGigsPageContent() {
                             </button>
                             {isExpanded && (
                               <div className="px-3 sm:px-5 pb-4 sm:pb-5 pt-2 border-t border-slate-200/60 bg-white/50 rounded-b-xl">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-3 mt-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-3 mt-3 lg:grid-cols-1">
                                   <PetDetailItem icon={Pill} label="Medications" value={pet.medications} />
                                   <PetDetailItem icon={Utensils} label="Food" value={pet.food} />
                                   <PetDetailItem icon={Clock} label="Food Schedule" value={pet.foodSchedule} />
@@ -1623,14 +1623,14 @@ function ContractorGigsPageContent() {
                 )}
                 {/* Review */}
                 {detailGig.review && (
-                  <div className="border-b pb-4">
+                  <div className="border-b pb-4 lg:col-span-3 lg:border-0 lg:pb-0">
                     <div className="text-xs text-muted-foreground mb-2 font-semibold">Review</div>
                     <div className="text-sm">Rating: <span className="font-bold">{detailGig.review.rating}</span></div>
                     {detailGig.review.comment && <div className="text-sm mt-1">"{detailGig.review.comment}"</div>}
                   </div>
                 )}
                 {/* Booking ID & Calendar */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t pt-4 mt-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t pt-4 mt-2 lg:col-start-1 lg:row-start-3 lg:mt-0 lg:pt-2">
                   <div>
                     <span className="text-xs text-muted-foreground">Booking ID</span>
                     <div className="font-mono break-all text-xs mt-1">{detailGig?.id ?? ''}</div>
@@ -1640,7 +1640,7 @@ function ContractorGigsPageContent() {
                 ) : null}
               </div>
 
-              <div className="shrink-0 border-t border-slate-200 bg-white/95 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="shrink-0 border-t border-slate-200 bg-white/95 px-4 py-4 sm:px-6 sm:py-5 lg:py-3">
                 <div className="flex w-full flex-col justify-end gap-2 sm:flex-row">
                   <Button variant="outline" onClick={() => setDetailGig(null)}>Close</Button>
                   {detailGig?.status === 'approved' && !detailGig.contractorCompleted && (

@@ -166,3 +166,71 @@ body:has(.app-felt) [data-slot='tabs-trigger'][data-state='active'] {
     min-height: 44px;
   }
 }
+
+/* ---------- popups on a short laptop screen ---------- */
+/* Spacing and subtitles give way, so the whole popup stays on screen. Text keeps its size. */
+@media (min-width: 1024px) and (max-height: 860px) {
+  body:has(.app-felt) [role='dialog'] .date-range-picker > div:first-child {
+    padding: 0.625rem;
+  }
+  body:has(.app-felt) [role='dialog'] .date-range-picker .grid-cols-7 > * {
+    height: 1.75rem;
+    aspect-ratio: auto;
+    padding-top: 0.125rem;
+    padding-bottom: 0.125rem;
+  }
+  body:has(.app-felt) [data-slot='modal-shell'] {
+    max-height: 97vh;
+  }
+  body:has(.app-felt) [data-slot='modal-shell'] :is([data-slot='section-lede'], [data-slot='modal-lede']) {
+    display: none;
+  }
+  body:has(.app-felt) [data-slot='modal-shell'] :has(> [data-slot='section-lede']) {
+    margin-top: 0;
+  }
+  body:has(.app-felt) [data-slot='modal-shell'] :has(> div > [data-slot='section-lede']) {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* Pages on a short laptop screen: a slimmer page heading and less air between blocks. */
+@media (min-width: 1024px) and (max-height: 860px) {
+  .app-felt [data-slot='page-content'] {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+  .app-felt [data-slot='page-content']:not([class*='lg:grid']) > * + * {
+    margin-top: 0.75rem;
+  }
+  .app-felt .app-hero {
+    padding: 0.75rem 1.25rem;
+  }
+  .app-felt .app-hero [data-slot='hero-body'] {
+    padding: 0;
+  }
+  .app-felt .app-hero [data-slot='page-lede'] {
+    display: none;
+  }
+}
+
+/* The availability month always fits the window on desktop: the day boxes take the height there is. */
+@media (min-width: 1024px) {
+  .app-felt .avail-day {
+    aspect-ratio: auto;
+    height: clamp(2.25rem, calc((100vh - 33rem) / 6), 5rem);
+  }
+}
+
+/* Admin on a short laptop screen: less air, same text. */
+@media (min-width: 1024px) and (max-height: 860px) {
+  .admin-felt [data-slot='admin-main'] {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+  .admin-felt [data-slot='admin-main'] > div > :is(.space-y-6, .space-y-10, .space-y-8) > * + * {
+    margin-top: 0.75rem;
+  }
+  .admin-felt [data-slot='admin-main'] .lg\:grid-cols-4 [class*='p-6'] {
+    padding: 0.75rem;
+  }
+}

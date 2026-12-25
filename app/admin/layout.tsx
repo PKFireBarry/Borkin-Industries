@@ -74,7 +74,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
       </div>
 
       {/* Main Content */}
-      <main className="container mx-auto px-4 py-6">
+      <main data-slot="admin-main" className="container mx-auto px-4 py-6">
         <FirebaseGate>{children}</FirebaseGate>
       </main>
     </div>

@@ -9,7 +9,8 @@ import type { Contractor } from '@/types/contractor'
 import type { PlatformService, ContractorServiceOffering } from '@/types/service'
 import { ContractorProfileModal } from './contractor-profile-modal'
 import { BookingRequestForm } from '../bookings/booking-request-form'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { ModalShell } from '../components/modal-shell'
 import { useRequireRole } from '../use-require-role'
 import { useProfileValidation } from '@/hooks/use-profile-validation'
 import { ProfileValidationModal } from '@/components/profile-validation-modal'
@@ -495,23 +496,19 @@ function ContractorsPageContent() {
       
       {isBookingOpen && (
         <Dialog open={isBookingOpen} onOpenChange={handleBookingClose}>
-          <DialogContent 
-            className="max-w-4xl w-[95vw] max-h-[90vh] overflow-y-auto rounded-2xl"
-            aria-labelledby="bookingRequestTitle"
-          >
-            <DialogHeader>
-              <DialogTitle id="bookingRequestTitle" className="text-2xl font-bold">New Booking Request</DialogTitle>
-              <DialogDescription id="bookingRequestDescription" className="sr-only">
-                Submit a new booking request for the selected contractor.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="overflow-y-auto max-h-[calc(90vh-8rem)]">
-              <BookingRequestForm 
-                  onSuccess={handleBookingClose} 
-                  preselectedContractorId={bookingForContractorId} 
+          <ModalShell aria-labelledby="bookingRequestTitle">
+            <DialogTitle id="bookingRequestTitle" className="sr-only">New Booking Request</DialogTitle>
+            <DialogDescription id="bookingRequestDescription" className="sr-only">
+              Submit a new booking request for the selected contractor.
+            </DialogDescription>
+            <div className="flex h-full min-h-0 flex-col">
+              <BookingRequestForm
+                onSuccess={handleBookingClose}
+                onClose={handleBookingClose}
+                preselectedContractorId={bookingForContractorId}
               />
             </div>
-          </DialogContent>
+          </ModalShell>
         </Dialog>
       )}
 

@@ -7,14 +7,11 @@ import {
   Activity,
   ArrowUpRight,
   Calendar,
-  Check,
-  CheckCircle2,
   CreditCard,
   DollarSign,
   Plus,
   Receipt,
   ShieldCheck,
-  Wallet,
 } from 'lucide-react'
 import { getClientProfile } from '@/lib/firebase/client'
 import { Badge } from '@/components/ui/badge'
@@ -26,6 +23,7 @@ import { DashboardPageContent, DashboardPageHeader, DashboardPageShell } from '.
 import { RailDots } from '../components/rail-dots'
 import { useRequireRole } from '../use-require-role'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
+import { BankCard } from './bank-card'
 
 interface PaymentMethod {
   id: string
@@ -71,51 +69,6 @@ const EMPTY_PAYMENT_DATA: PaymentData = {
   completedBookings: [],
   totalSpent: 0,
   totalBookings: 0,
-}
-
-const brandThemes: Record<
-  string,
-  {
-    shell: string
-    top: string
-    badge: string
-    icon: string
-  }
-> = {
-  visa: {
-    shell: 'border-blue-200/80 bg-gradient-to-br from-blue-50 via-white to-indigo-50',
-    top: 'from-blue-600 via-indigo-600 to-blue-700',
-    badge: 'border-blue-200 bg-blue-100 text-blue-700',
-    icon: 'bg-blue-100 text-blue-700',
-  },
-  mastercard: {
-    shell: 'border-pink-200/80 bg-gradient-to-br from-rose-50 via-white to-pink-50',
-    top: 'from-pink-500 via-rose-500 to-red-500',
-    badge: 'border-pink-200 bg-pink-100 text-pink-700',
-    icon: 'bg-pink-100 text-pink-700',
-  },
-  amex: {
-    shell: 'border-indigo-200/80 bg-gradient-to-br from-indigo-50 via-white to-blue-50',
-    top: 'from-indigo-600 via-blue-700 to-indigo-800',
-    badge: 'border-indigo-200 bg-indigo-100 text-indigo-700',
-    icon: 'bg-indigo-100 text-indigo-700',
-  },
-  discover: {
-    shell: 'border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-yellow-50',
-    top: 'from-amber-500 via-yellow-500 to-amber-600',
-    badge: 'border-amber-200 bg-amber-100 text-amber-700',
-    icon: 'bg-amber-100 text-amber-700',
-  },
-  default: {
-    shell: 'border-slate-200/80 bg-gradient-to-br from-slate-50 via-white to-slate-100',
-    top: 'from-slate-700 via-slate-800 to-slate-900',
-    badge: 'border-slate-200 bg-slate-100 text-slate-700',
-    icon: 'bg-slate-100 text-slate-700',
-  },
-}
-
-function getBrandTheme(brand?: string) {
-  return brandThemes[brand?.toLowerCase() || 'default'] || brandThemes.default
 }
 
 function formatExpiry(month: number, year: number) {
@@ -258,7 +211,7 @@ function PaymentsPageContent() {
   const paymentMethodsLabel = methods.length === 1 ? '1 saved card on file' : `${methods.length} saved cards on file`
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50">
-      <DashboardPageContent className="space-y-4 pb-12 sm:space-y-6 lg:space-y-7">
+      <DashboardPageContent className="space-y-4 pb-12 sm:space-y-6 lg:space-y-4 lg:py-5 lg:pb-5">
         <DashboardPageHeader
           variant="summary"
           title="Payments"
@@ -281,12 +234,12 @@ function PaymentsPageContent() {
           }
           meta={
             <div className="flex flex-wrap gap-2">
-              <Badge className="border-blue-200 bg-blue-100 text-blue-700">{paymentMethodsLabel}</Badge>
-              <Badge className="border-blue-200 bg-white text-slate-700">{primaryMethod ? `Primary •••• ${primaryMethod.last4}` : 'No primary card yet'}</Badge>
+              <Badge className="border-blue-200 bg-blue-100 text-blue-700 lg:hidden">{paymentMethodsLabel}</Badge>
+              <Badge className="border-blue-200 bg-white text-slate-700 lg:hidden">{primaryMethod ? `Primary •••• ${primaryMethod.last4}` : 'No primary card yet'}</Badge>
               <Badge className="border-green-200 bg-green-100 text-green-700">Spent {formatCurrency(paymentData.totalSpent)}</Badge>
               <Badge className="border-purple-200 bg-purple-100 text-purple-700">{paymentData.totalBookings} completed booking{paymentData.totalBookings === 1 ? '' : 's'}</Badge>
               {latestCompletedBooking ? (
-                <Badge className="border-green-200 bg-green-100 text-green-700">
+                <Badge className="border-green-200 bg-green-100 text-green-700 lg:hidden">
                   Latest charge {formatCurrency(latestCompletedBooking.paymentAmount)}
                 </Badge>
               ) : null}
@@ -317,7 +270,7 @@ function PaymentsPageContent() {
             </CardContent>
           </Card>
         ) : (
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6 lg:space-y-4">
             <TabsList className="grid h-auto w-full grid-cols-3 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm lg:w-fit">
               <TabsTrigger value="overview" className="rounded-xl px-3 py-2 text-xs sm:text-sm">
                 <Activity className="h-4 w-4" />
@@ -344,7 +297,7 @@ function PaymentsPageContent() {
                           <ShieldCheck className="h-5 w-5 text-blue-600" />
                           Payment setup
                         </CardTitle>
-                        <p className="mt-1 text-sm text-slate-500">Keep one dependable card ready for repeat bookings.</p>
+                        <p className="mt-1 text-sm text-slate-500 lg:hidden">Keep one dependable card ready for repeat bookings.</p>
                       </div>
                       {setupReady ? (
                         <Badge className="border-green-200 bg-green-100 text-green-700">Ready</Badge>
@@ -353,41 +306,15 @@ function PaymentsPageContent() {
                       )}
                     </div>
                   </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className={cn('rounded-[1.5rem] border p-4 shadow-sm sm:p-5', getBrandTheme(primaryMethod.brand).shell)}>
-                        <div className={cn('rounded-[1.25rem] bg-gradient-to-r p-4 text-white shadow-lg sm:p-5', getBrandTheme(primaryMethod.brand).top)}>
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80">Primary method</p>
-                              <p className="mt-2 text-xl font-bold capitalize sm:text-2xl">{primaryMethod.brand || 'Card'}</p>
-                            </div>
-                            <Badge className="border-white/20 bg-white/15 text-white">•••• {primaryMethod.last4}</Badge>
-                          </div>
-                          <div className="mt-8 flex items-end justify-between gap-3">
-                            <div>
-                              <p className="text-[11px] uppercase tracking-[0.18em] text-white/70">Expires</p>
-                              <p className="mt-1 text-sm font-semibold sm:text-base">{formatExpiry(primaryMethod.expMonth, primaryMethod.expYear)}</p>
-                            </div>
-                            <div className="text-right">
-                              <p className="text-[11px] uppercase tracking-[0.18em] text-white/70">Cardholder</p>
-                              <p className="mt-1 max-w-[10rem] truncate text-sm font-semibold sm:max-w-none sm:text-base">
-                                {user?.fullName || 'Card Holder'}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="mt-4 grid grid-cols-1 gap-2 text-sm text-slate-600 sm:grid-cols-2">
-                          <div className="rounded-2xl border border-white/70 bg-white/80 p-3">
-                            <p className="font-semibold text-slate-900">Default checkout method</p>
-                            <p className="mt-1 text-sm">This card is ready when you confirm future bookings.</p>
-                          </div>
-                          <div className="rounded-2xl border border-white/70 bg-white/80 p-3">
-                            <p className="font-semibold text-slate-900">Billing updates</p>
-                            <p className="mt-1 text-sm">Open Stripe anytime to swap cards or review stored billing details.</p>
-                          </div>
-                        </div>
-                      </div>
+                  <CardContent className="space-y-3">
+                    <BankCard
+                      brand={primaryMethod.brand || 'Card'}
+                      last4={primaryMethod.last4}
+                      expiry={formatExpiry(primaryMethod.expMonth, primaryMethod.expYear)}
+                      name={user?.fullName || 'Card Holder'}
+                      className="mx-auto"
+                    />
+                    <p className="text-center text-sm text-slate-500">New bookings use this card. Change it under Manage Payment Methods.</p>
                   </CardContent>
                 </Card>
                 ) : null}
@@ -400,7 +327,7 @@ function PaymentsPageContent() {
                           <Activity className="h-5 w-5 text-purple-600" />
                           Recent payment activity
                         </CardTitle>
-                        <p className="mt-1 text-sm text-slate-500">Swipe through your latest three completed booking charges.</p>
+                        <p className="mt-1 text-sm text-slate-500"><span className="lg:hidden">Swipe through your</span><span className="hidden lg:inline">Your</span> latest three completed booking charges.</p>
                       </div>
                     </div>
                   </CardHeader>
@@ -413,14 +340,14 @@ function PaymentsPageContent() {
                       </div>
                     ) : (
                       <>
-                        <div className="-mx-4 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0">
-                          <div ref={paymentRailRef} onScroll={handlePaymentRailScroll} className="flex snap-x snap-mandatory gap-3 overscroll-x-contain overflow-x-auto scroll-px-[12vw] pl-[12vw] pr-[12vw] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 sm:scroll-px-7 sm:pl-7 sm:pr-7 xl:block xl:space-y-4 xl:overflow-visible xl:pl-0 xl:pr-0">
+                        <div className="-mx-4 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:px-0 lg:hidden">
+                          <div ref={paymentRailRef} onScroll={handlePaymentRailScroll} className="flex snap-x snap-mandatory gap-3 overscroll-x-contain overflow-x-auto scroll-px-[12vw] pl-[12vw] pr-[12vw] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-4 sm:scroll-px-7 sm:pl-7 sm:pr-7">
                             {overviewBookings.map((booking) => (
                               <Link
                                 key={booking.id}
                                 href={`/dashboard/bookings?bookingId=${booking.id}`}
                                 data-payment-activity-slide="true"
-                                className="block min-h-[14rem] w-[73vw] min-w-[15.25rem] max-w-[18.75rem] shrink-0 snap-center snap-always rounded-[1.75rem] border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-blue-50/60 p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:min-h-[14.75rem] sm:w-[24.5rem] sm:max-w-none sm:p-4 xl:w-auto xl:min-w-0"
+                                className="block min-h-[14rem] w-[73vw] min-w-[15.25rem] max-w-[18.75rem] shrink-0 snap-center snap-always rounded-[1.75rem] border border-slate-200 bg-gradient-to-br from-white via-slate-50 to-blue-50/60 p-3.5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md sm:min-h-[14.75rem] sm:w-[24.5rem] sm:max-w-none sm:p-4"
                               >
                                 <div className="flex h-full flex-col justify-between gap-3 sm:gap-4">
                                   <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-start sm:justify-between sm:text-left">
@@ -455,7 +382,22 @@ function PaymentsPageContent() {
                             ))}
                           </div>
                         </div>
-                        <RailDots count={overviewBookings.length} activeIndex={paymentRailDotIndex} />
+                        <div className="lg:hidden">
+                          <RailDots count={overviewBookings.length} activeIndex={paymentRailDotIndex} />
+                        </div>
+                        <ul className="hidden divide-y divide-slate-100 lg:block">
+                          {overviewBookings.map((booking) => (
+                            <li key={booking.id}>
+                              <Link href={`/dashboard/bookings?bookingId=${booking.id}`} className="flex items-center justify-between gap-4 rounded-xl px-2 py-3 transition-colors hover:bg-slate-50">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-slate-900">{booking.contractorName}</p>
+                                  <p className="truncate text-sm text-slate-500">{booking.serviceType} · {formatBookingDate(booking.startDate || booking.date)}</p>
+                                </div>
+                                <p className="shrink-0 text-base font-bold text-slate-900">{formatCurrency(booking.paymentAmount)}</p>
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
                       </>
                     )}
                   </CardContent>
@@ -478,62 +420,29 @@ function PaymentsPageContent() {
                   </CardContent>
                 </Card>
               ) : (
-                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-                  {methods.map((method) => {
-                    const theme = getBrandTheme(method.brand)
+                <div className="grid grid-cols-1 justify-items-center gap-5 md:grid-cols-2 md:justify-items-start xl:grid-cols-3">
+                  {methods.map((method) => (
+                    <BankCard
+                      key={method.id}
+                      brand={method.brand || 'Card'}
+                      last4={method.last4}
+                      expiry={formatExpiry(method.expMonth, method.expYear)}
+                      name={user?.fullName || 'Card Holder'}
+                      isDefault={method.isDefault}
+                    />
+                  ))}
 
-                    return (
-                      <Card key={method.id} className={cn('overflow-hidden shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg', theme.shell)}>
-                        <div className={cn('bg-gradient-to-r p-4 text-white sm:p-5', theme.top)}>
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80">Saved card</p>
-                              <p className="mt-1.5 text-lg font-bold capitalize sm:text-xl">{method.brand || 'Card'}</p>
-                            </div>
-                            {method.isDefault ? (
-                              <Badge className="border-white/20 bg-white/15 text-white">
-                                <Check className="mr-1 h-3.5 w-3.5" />
-                                Default
-                              </Badge>
-                            ) : null}
-                          </div>
-
-                          <div className="mt-6 flex items-end justify-between gap-3 sm:mt-8">
-                            <p className="font-mono text-base tracking-[0.18em] text-white sm:text-lg">•••• {method.last4}</p>
-                            <p className="text-sm font-semibold text-white/90">{formatExpiry(method.expMonth, method.expYear)}</p>
-                          </div>
-                        </div>
-
-                        <CardContent className="space-y-3 p-4 pt-4 sm:p-5 sm:pt-5">
-                          <div className="flex items-start gap-3 rounded-2xl border border-white/70 bg-white/80 p-3">
-                            <div className={cn('flex h-10 w-10 items-center justify-center rounded-full', theme.icon)}>
-                              <Wallet className="h-5 w-5" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold text-slate-900">Ready for booking checkout</p>
-                              <p className="mt-1 text-sm leading-5 text-slate-500">Stored securely in Stripe and ready the next time you confirm care.</p>
-                            </div>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            <Badge className={theme.badge}>Expires {formatExpiry(method.expMonth, method.expYear)}</Badge>
-                            {method.isDefault ? <Badge className="border-green-200 bg-green-100 text-green-700">Primary method</Badge> : null}
-                          </div>
-                        </CardContent>
-                      </Card>
-                    )
-                  })}
-
-                  <Card className="border-dashed border-slate-300 bg-slate-50/80 shadow-sm transition-colors hover:border-slate-400 hover:bg-slate-100/80">
-                    <button type="button" onClick={handleManagePayments} className="flex h-full min-h-[18rem] w-full flex-col items-center justify-center gap-4 p-6 text-center">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm">
-                        <Plus className="h-6 w-6" />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="font-semibold text-slate-900">Add another card</p>
-                        <p className="text-sm text-slate-500">Open Stripe to add, remove, or replace saved payment methods.</p>
-                      </div>
-                    </button>
-                  </Card>
+                  <button
+                    type="button"
+                    onClick={handleManagePayments}
+                    className="flex aspect-[1.586/1] w-full max-w-[22rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 p-5 text-center transition-colors hover:border-slate-400 hover:bg-slate-100"
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-slate-700 shadow-sm">
+                      <Plus className="h-6 w-6" />
+                    </span>
+                    <span className="font-semibold text-slate-900">Add another card</span>
+                    <span className="text-sm text-slate-500">Opens Stripe, where you can also remove cards.</span>
+                  </button>
                 </div>
               )}
             </TabsContent>
@@ -556,7 +465,7 @@ function PaymentsPageContent() {
                       <p className="mt-2 text-sm text-slate-500">Your completed bookings and charges will appear here once care is finished.</p>
                     </div>
                   ) : (
-                    <div className="space-y-2">
+                    <div className="space-y-2 lg:max-h-[calc(100dvh-28rem)] lg:min-h-[12rem] lg:overflow-y-auto lg:pr-1">
                       {paymentData.completedBookings.map((booking) => (
                         <Link key={booking.id} href={`/dashboard/bookings?bookingId=${booking.id}`} className="block rounded-[1.1rem] border border-slate-200 bg-white px-3 py-2.5 shadow-sm transition-all duration-200 hover:bg-slate-50 hover:shadow-md sm:px-4 sm:py-3">
                           <div className="flex items-center gap-3">

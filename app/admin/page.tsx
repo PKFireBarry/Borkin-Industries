@@ -96,9 +96,9 @@ export default async function AdminDashboardPage() {
     .slice(0, 5)
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 lg:grid lg:grid-cols-4 lg:items-stretch lg:gap-3 lg:space-y-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between lg:col-span-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
           <p className="text-muted-foreground">
@@ -122,7 +122,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Quick Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:col-span-4 lg:gap-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending Applications</CardTitle>
@@ -177,7 +177,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Detailed Stats */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:contents">
         {/* Users Overview */}
         <Card>
           <CardHeader>
@@ -275,7 +275,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:contents">
         {/* Recent Applications */}
         <Card>
           <CardHeader>
@@ -289,7 +289,7 @@ export default async function AdminDashboardPage() {
           </CardHeader>
           <CardContent>
             {recentApplications.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-3 lg:max-h-[max(9rem,calc(100vh-34rem))] lg:space-y-2 lg:overflow-y-auto">
                 {recentApplications.map((app: any) => (
                   <div key={app.id} className="flex items-center justify-between p-3 rounded-lg border">
                     <div className="space-y-1">
@@ -331,7 +331,7 @@ export default async function AdminDashboardPage() {
           </CardHeader>
           <CardContent>
             {recentBookingsList.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-3 lg:max-h-[max(9rem,calc(100vh-34rem))] lg:space-y-2 lg:overflow-y-auto">
                 {recentBookingsList.map((booking: any) => (
                   <div key={booking.id} className="flex items-center justify-between p-3 rounded-lg border">
                     <div className="space-y-1">
@@ -369,7 +369,7 @@ export default async function AdminDashboardPage() {
       </div>
 
       {/* Quick Actions */}
-      <Card>
+      <Card className="lg:col-span-4">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Settings className="h-5 w-5" />
@@ -380,9 +380,9 @@ export default async function AdminDashboardPage() {
           </p>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 lg:gap-2">
             <Link href="/admin/applications" className="block">
-              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors">
+              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors lg:h-full lg:p-2.5">
                 <div className="flex items-center gap-3">
                   <FileText className="h-5 w-5 text-primary" />
                   <div>
@@ -396,7 +396,7 @@ export default async function AdminDashboardPage() {
             </Link>
 
             <Link href="/admin/bookings" className="block">
-              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors">
+              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors lg:h-full lg:p-2.5">
                 <div className="flex items-center gap-3">
                   <Calendar className="h-5 w-5 text-primary" />
                   <div>
@@ -410,7 +410,7 @@ export default async function AdminDashboardPage() {
             </Link>
 
             <Link href="/admin/coupons" className="block">
-              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors">
+              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors lg:h-full lg:p-2.5">
                 <div className="flex items-center gap-3">
                   <CreditCard className="h-5 w-5 text-primary" />
                   <div>
@@ -424,7 +424,7 @@ export default async function AdminDashboardPage() {
             </Link>
 
             <Link href="/admin/contractors" className="block">
-              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors">
+              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors lg:h-full lg:p-2.5">
                 <div className="flex items-center gap-3">
                   <UserCheck className="h-5 w-5 text-primary" />
                   <div>
@@ -438,7 +438,7 @@ export default async function AdminDashboardPage() {
             </Link>
 
             <Link href="/admin/clients" className="block">
-              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors">
+              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors lg:h-full lg:p-2.5">
                 <div className="flex items-center gap-3">
                   <Users className="h-5 w-5 text-primary" />
                   <div>
@@ -452,7 +452,7 @@ export default async function AdminDashboardPage() {
             </Link>
 
             <Link href="/admin/services" className="block">
-              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors">
+              <div className="p-4 rounded-lg border bg-card hover:bg-accent transition-colors lg:h-full lg:p-2.5">
                 <div className="flex items-center gap-3">
                   <Settings className="h-5 w-5 text-primary" />
                   <div>

@@ -299,7 +299,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
           </div>
 
           {/* Results */}
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto lg:max-h-[max(14rem,calc(100vh-30rem))] lg:overflow-y-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -381,7 +381,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
       {/* Detail Modal */}
       <Dialog open={!!selectedBooking} onOpenChange={open => { if (!open) closeModal() }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl lg:max-w-5xl">
           {selectedBooking && (
             <>
               <DialogHeader>
@@ -391,9 +391,9 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-4">
+              <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:gap-y-3 lg:space-y-0">
                 {/* Status & basic info */}
-                <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="grid grid-cols-2 gap-4 text-sm lg:col-start-1 lg:gap-3">
                   <div>
                     <span className="text-muted-foreground">Status</span>
                     <div className="mt-1">
@@ -433,7 +433,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 </div>
 
                 {/* Services table */}
-                <div>
+                <div className="lg:col-start-2 lg:row-span-4 lg:row-start-1">
                   <h4 className="text-sm font-semibold mb-2">Services</h4>
                   <div className="border rounded-md overflow-hidden">
                     <Table>
@@ -534,7 +534,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 </div>
 
                 {/* Fee breakdown */}
-                <div className="border rounded-md p-4 space-y-2 text-sm">
+                <div className="border rounded-md p-4 space-y-2 text-sm lg:col-start-1 lg:p-3 lg:space-y-1">
                   <h4 className="font-semibold">Fee Breakdown</h4>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Base amount</span>
@@ -556,7 +556,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
                 {/* Coupon info */}
                 {selectedBooking.couponCode && (
-                  <div className="border rounded-md p-4 text-sm space-y-1">
+                  <div className="border rounded-md p-4 text-sm space-y-1 lg:col-start-1 lg:p-3">
                     <h4 className="font-semibold">Coupon</h4>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Code</span>
@@ -573,7 +573,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
                 {/* Stripe links */}
                 {(selectedBooking.stripeCustomerId || selectedBooking.paymentIntentId) && (
-                  <div className="flex gap-3 text-xs">
+                  <div className="flex gap-3 text-xs lg:col-start-1">
                     {selectedBooking.stripeCustomerId && (
                       <a
                         href={`https://dashboard.stripe.com/customers/${selectedBooking.stripeCustomerId}`}
@@ -599,7 +599,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
                 {/* Error */}
                 {saveError && (
-                  <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">{saveError}</div>
+                  <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md lg:col-span-2">{saveError}</div>
                 )}
               </div>
 

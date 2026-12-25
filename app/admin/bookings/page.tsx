@@ -1,3 +1,4 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAllBookings } from '@/lib/firebase/bookings'
 import { getAllClients } from '@/lib/firebase/clients'
 import { getAllContractors } from '@/lib/firebase/contractors'
@@ -110,16 +111,24 @@ export default async function AdminBookingsPage() {
           View and manage all booking activities on the platform.
         </p>
       </div>
-      <div className="space-y-10">
-        {/* Pass the correctly typed bookings to child components */}
-        <BookingsSummary bookings={bookings} />
-        <AdminBookingsClient
-          bookings={bookings}
-          services={serializedServices}
-          clients={serializedClients}
-          contractors={serializedContractors}
-        />
-      </div>
+      <Tabs defaultValue="list" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="list">All bookings</TabsTrigger>
+          <TabsTrigger value="summary">Summary</TabsTrigger>
+        </TabsList>
+        <TabsContent value="list">
+          {/* Pass the correctly typed bookings to child components */}
+          <AdminBookingsClient
+            bookings={bookings}
+            services={serializedServices}
+            clients={serializedClients}
+            contractors={serializedContractors}
+          />
+        </TabsContent>
+        <TabsContent value="summary">
+          <BookingsSummary bookings={bookings} />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 } 

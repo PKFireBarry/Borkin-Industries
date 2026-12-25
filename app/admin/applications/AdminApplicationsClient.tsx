@@ -330,7 +330,7 @@ export default function AdminApplicationsClient({ applications, onApprove, onRej
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-6 lg:max-h-[max(20rem,calc(100vh-22rem))] lg:space-y-4 lg:overflow-y-auto">
           {sorted.map((application: Application) => (
             <Card key={application.id} className="overflow-hidden">
               <CardHeader className="bg-gray-50 border-b">

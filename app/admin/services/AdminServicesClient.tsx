@@ -178,7 +178,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:max-h-[max(20rem,calc(100vh-17rem))] lg:gap-3 lg:overflow-y-auto">
           {services.map((service) => (
             <Card key={service.id} className="group hover:shadow-md transition-shadow">
               <CardHeader className="pb-3">

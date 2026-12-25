@@ -52,7 +52,7 @@ export default async function MessagesPage() {
   }, 0)
   return (
     <DashboardPageShell className="bg-gradient-to-br from-blue-50 via-white to-purple-50">
-      <DashboardPageContent className="space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6 lg:pb-12">
+      <DashboardPageContent className="space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6 lg:pb-5">
         <DashboardPageHeader
           variant="summary"
           title="Messages"
