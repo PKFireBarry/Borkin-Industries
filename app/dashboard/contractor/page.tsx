@@ -34,7 +34,7 @@ import {
   Package,
 } from 'lucide-react'
 import Link from 'next/link'
-import { format, isSameMonth, parseISO } from 'date-fns'
+import { format, isSameMonth } from 'date-fns'
 import { toast } from 'sonner'
 import { ModalHeader } from '../components/modal-header'
 import { ModalShell } from '../components/modal-shell'
@@ -149,7 +149,7 @@ function ContractorDashboardHomeContent() {
         const thisMonthEarnings = enhancedBookings
           .filter(b => {
             if (b.status !== 'completed' || b.paymentStatus !== 'paid') return false
-            const bookingDate = b.startDate ? parseISO(b.startDate) : null
+            const bookingDate = localDay(b.startDate)
             return bookingDate && isSameMonth(bookingDate, now)
           })
           .reduce((sum, b) => sum + sitterEarnings(b), 0)
@@ -344,12 +344,12 @@ function ContractorDashboardHomeContent() {
   const active = bookings
     .filter(b => b.status === 'approved' || (b.status === 'pending' && !visitHasStarted(b)))
     .sort((a, b) => stage(a) - stage(b) || (visitStart(a)?.getTime() ?? 0) - (visitStart(b)?.getTime() ?? 0))
-  const started = active.filter(b => stage(b) === 0)
-  const activeBookings = [...started, ...active.slice(started.length, started.length + 3)]
+  const at = (wanted: number) => active.filter(b => stage(b) === wanted)
+  const activeBookings = [...at(0), ...at(1).slice(0, 3), ...at(2)]
 
   const displayBookings = activeBookings.length > 0 ? activeBookings : recentBookings
   const bookingsTitle =
-    activeBookings.length === 0 ? 'Recent Gigs' : activeBookings.every(b => stage(b) === 1) ? 'Upcoming Gigs' : 'Current and Upcoming Gigs'
+    activeBookings.length === 0 ? 'Recent Gigs' : activeBookings.every(b => stage(b) === 1) ? 'Upcoming Gigs' : 'Current Gigs'
   const firstName = profile?.name?.split(' ')[0] || user?.firstName || 'there'
 
   const recentReviews = (profile?.ratings || [])

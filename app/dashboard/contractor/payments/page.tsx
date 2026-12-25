@@ -1,5 +1,7 @@
 "use client"
 import { sitterEarnings, waitingForOwner, waitingForRelease } from '@/lib/booking/earnings'
+import { localDay } from '@/lib/booking/calendar'
+import { BUSINESS_TIME_ZONE, calendarDay } from '@/lib/booking/pricing'
 import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRequireRole } from '../../use-require-role'
@@ -242,8 +244,8 @@ function ContractorPaymentsPageContent() {
 
     gigs.filter((gig) => gig.paymentStatus === 'paid').forEach(gig => {
       try {
-        const date = new Date(gig.date)
-        if (Number.isNaN(date.getTime())) return
+        const date = localDay(gig.date)
+        if (!date) return
         const monthYear = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
         const monthName = date.toLocaleString('default', { month: 'short', year: 'numeric' })
 
@@ -274,8 +276,10 @@ function ContractorPaymentsPageContent() {
   // Helper to format date(s) like booking-list
   const safeDateString = (date: string) => {
     if (!date) return ''
-    const d = new Date(date)
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    const day = localDay(date)
+    if (!day) return ''
+    if (calendarDay(date) === date) return day.toLocaleDateString([], { dateStyle: 'medium' })
+    return new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short', timeZone: BUSINESS_TIME_ZONE })
   }
   const getGigDisplayDate = (g: PaymentGig) => {
     // If you add endDate to PaymentGig, use it here
