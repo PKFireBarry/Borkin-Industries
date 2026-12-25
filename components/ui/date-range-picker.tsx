@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Booking } from '@/types/booking'
+import { bookingNights } from '@/lib/booking/pricing'
 
 interface DateRange {
   startDate: string | null
@@ -17,6 +18,8 @@ interface DateRangePickerProps {
   unavailableDates?: string[]
   bookings?: Booking[]
   compact?: boolean
+  /** Count the range in nights, for overnight stays. */
+  nightly?: boolean
 }
 
 interface EndDatePickerProps {
@@ -33,7 +36,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ]
 
-export function DateRangePicker({ value, onChange, minDate, className = '', unavailableDates = [], bookings = [], compact = false }: DateRangePickerProps) {
+export function DateRangePicker({ value, onChange, minDate, className = '', unavailableDates = [], bookings = [], compact = false, nightly = false }: DateRangePickerProps) {
   const getInitialDate = () => {
     if (value.startDate) {
       const d = new Date(value.startDate + 'T00:00:00')
@@ -351,7 +354,8 @@ export function DateRangePicker({ value, onChange, minDate, className = '', unav
                   const end = parseDate(value.endDate)
                   const diffTime = Math.abs(end.getTime() - start.getTime())
                   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
-                  return `${diffDays} day${diffDays !== 1 ? 's' : ''}`
+                  const count = nightly ? bookingNights(diffDays) : diffDays
+                  return `${count} ${nightly ? 'night' : 'day'}${count !== 1 ? 's' : ''}`
                 })()}
               </p>
             </div>

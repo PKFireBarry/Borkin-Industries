@@ -1,3 +1,4 @@
+import { rateSuffix } from '@/lib/booking/pricing'
 // Base email template wrapper
 export function createEmailTemplate(content: string, title: string): string {
   return `
@@ -81,10 +82,10 @@ export function formatBookingDateRange(startDate: string, endDate: string): stri
 }
 
 // Helper function to format services list
-export function formatServicesList(services: Array<{ name: string; price: number; paymentType: 'one_time' | 'daily' }>): string {
+export function formatServicesList(services: Array<{ name: string; price: number; paymentType: 'one_time' | 'daily'; unit?: 'night' }>): string {
   return services.map(service => {
     const price = `$${(service.price / 100).toFixed(2)}`
-    const frequency = service.paymentType === 'daily' ? '/day' : ''
+    const frequency = rateSuffix(service)
     return `<li style="margin: 5px 0; color: #374151;">${service.name} - ${price}${frequency}</li>`
   }).join('')
 } 

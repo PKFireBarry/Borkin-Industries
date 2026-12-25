@@ -1,5 +1,5 @@
 'use client'
-import { bookingDays, discountedBase, priceWithFees, serviceTotal } from '@/lib/booking/pricing'
+import { billedUnits, bookingDays, discountedBase, durationText, isOvernightName, priceWithFees, rateSuffix, serviceTotal, withUnit } from '@/lib/booking/pricing'
 import { useState, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -95,9 +95,10 @@ function calculateFeeBreakdown(
   const days = booking
     ? Number(booking.numberOfDays) || bookingDays(String(booking.startDate || ''), String(booking.endDate || '')) || 1
     : 1
-  const originalCents = serviceTotal(services, days)
+  const billed = unchanged ? services : services.map(withUnit)
+  const originalCents = serviceTotal(billed, days)
   const coupon = coupons.find((c) => c.code === booking?.couponCode)
-  const base = discountedBase(originalCents, days, coupon, {
+  const base = discountedBase(originalCents, billedUnits(billed, days), coupon, {
     couponCode: booking?.couponCode as string | undefined,
     couponDiscount: booking?.couponDiscount as number | undefined,
   })
@@ -105,7 +106,7 @@ function calculateFeeBreakdown(
   // Until something is edited, show what the booking was actually priced at.
   const stored = (value: unknown, cents: number) => (unchanged && typeof value === 'number' ? value : cents / 100)
   return {
-    days,
+    duration: durationText(billed, days),
     originalAmount: originalCents / 100,
     baseAmountDollars: stored(booking?.baseServiceAmount, priced.base),
     platformFee: stored(booking?.platformFee, priced.platformFee),
@@ -510,11 +511,11 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                                     </SelectTrigger>
                                     <SelectContent>
                                       <SelectItem value="one_time">One-time</SelectItem>
-                                      <SelectItem value="daily">Daily</SelectItem>
+                                      <SelectItem value="daily">{isOvernightName(svc.name) ? 'Per night' : 'Daily'}</SelectItem>
                                     </SelectContent>
                                   </Select>
                                 ) : (
-                                  <span className="text-sm">{svc.paymentType === 'daily' ? 'Daily' : 'One-time'}</span>
+                                  <span className="text-sm">{rateSuffix(withUnit(svc)) === '/night' ? 'Per night' : svc.paymentType === 'daily' ? 'Daily' : 'One-time'}</span>
                                 )}
                               </TableCell>
                               <TableCell className="text-right">
@@ -531,7 +532,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                                     />
                                   </div>
                                 ) : (
-                                  <span>${(svc.price / 100).toFixed(2)}{svc.paymentType === 'daily' ? '/day' : ''}</span>
+                                  <span>${(svc.price / 100).toFixed(2)}{rateSuffix(withUnit(svc))}</span>
                                 )}
                               </TableCell>
                               {isEditable && (
@@ -571,7 +572,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 <div className="border rounded-md p-4 space-y-2 text-sm lg:col-start-1 lg:p-3 lg:space-y-1">
                   <h4 className="font-semibold">Fee Breakdown</h4>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Services ({liveFees.days} day{liveFees.days === 1 ? '' : 's'})</span>
+                    <span className="text-muted-foreground">Services ({liveFees.duration})</span>
                     <span>${liveFees.originalAmount.toFixed(2)}</span>
                   </div>
                   {liveFees.originalAmount - liveFees.baseAmountDollars > 0.005 && (

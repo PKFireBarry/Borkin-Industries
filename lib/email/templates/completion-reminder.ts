@@ -4,6 +4,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { createEmailTemplate, formatBookingDateRange, formatServicesList } from '../utils'
+import { rateSuffix } from '@/lib/booking/pricing'
 
 export function createCompletionReminderEmail(
   booking: Booking,
@@ -19,6 +20,7 @@ export function createCompletionReminderEmail(
       name: platformService?.name || bookingService.name || bookingService.serviceId,
       price: bookingService.price,
       paymentType: bookingService.paymentType,
+      unit: bookingService.unit,
     }
   }) || []
 
@@ -97,7 +99,7 @@ Service dates: ${dateRange}
 Total charge: $${booking.paymentAmount.toFixed(2)}
 
 Services provided:
-${serviceDetails.map((service) => `- ${service.name} - $${(service.price / 100).toFixed(2)}${service.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${serviceDetails.map((service) => `- ${service.name} - $${(service.price / 100).toFixed(2)}${rateSuffix(service)}`).join('\n')}
 
 Confirm service completion:
 ${completionUrl}

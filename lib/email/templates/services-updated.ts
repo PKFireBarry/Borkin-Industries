@@ -3,6 +3,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { createEmailTemplate, formatBookingDateRange, formatServicesList } from '../utils'
+import { rateSuffix } from '@/lib/booking/pricing'
 
 // CONTRACTOR: Booking updated by client (services and/or dates)
 export function createServicesUpdatedContractorEmail(
@@ -13,6 +14,7 @@ export function createServicesUpdatedContractorEmail(
   previousServices?: {
     serviceId: string
     paymentType: 'one_time' | 'daily'
+    unit?: 'night'
     price: number
     name?: string
   }[],
@@ -29,7 +31,8 @@ export function createServicesUpdatedContractorEmail(
     return {
       name: platformService?.name || bookingService.name || bookingService.serviceId,
       price: bookingService.price,
-      paymentType: bookingService.paymentType
+      paymentType: bookingService.paymentType,
+      unit: bookingService.unit
     }
   }) || []
 
@@ -38,7 +41,8 @@ export function createServicesUpdatedContractorEmail(
     return {
       name: platformService?.name || bookingService.name || bookingService.serviceId,
       price: bookingService.price,
-      paymentType: bookingService.paymentType
+      paymentType: bookingService.paymentType,
+      unit: bookingService.unit
     }
   }) || []
 
@@ -193,15 +197,15 @@ Updated: ${currentDateRange}
 ${servicesChanged && previousServiceDetails.length > 0 ? `
 SERVICE CHANGES:
 Previous Services:
-${previousServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${previousServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 Updated Services:
-${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 ` : ''}
 
 ${!datesChanged && !servicesChanged ? `
 CURRENT SERVICES:
-${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 ` : ''}
 
 ${datesChanged || servicesChanged ? 'Your Updated Earnings:' : 'Your Earnings:'} ${contractorEarnings}
@@ -251,7 +255,8 @@ export function createServicesUpdatedClientEmail(
     return {
       name: platformService?.name || bookingService.name || bookingService.serviceId,
       price: bookingService.price,
-      paymentType: bookingService.paymentType
+      paymentType: bookingService.paymentType,
+      unit: bookingService.unit
     }
   }) || []
 
@@ -352,7 +357,7 @@ Updated: ${currentDateRange}
 ` : ''}
 
 Services:
-${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 Total Amount: ${currentTotalAmount}
 

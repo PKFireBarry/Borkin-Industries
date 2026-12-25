@@ -13,7 +13,7 @@ import {
 import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
 import { api, currentUid, inBrowser } from './browser'
 import { validateBookingRequest } from './booking-conflicts'
-import { bookingDays } from '@/lib/booking/pricing'
+import { bookingDays, serviceTotal, withUnit } from '@/lib/booking/pricing'
 
 // Helper function to calculate the number of days
 function calculateNumberOfDays(startDateISO: string, endDateISO: string): number {
@@ -151,13 +151,7 @@ export async function addBooking(data: AddBookingDataInput): Promise<string> {
     baseServiceAmountInCents = data.totalAmount; // Fallback for backward compatibility
   } else if (data.services && data.services.length > 0) {
     // Calculate base service amount from services array
-    data.services.forEach(service => {
-      if (service.paymentType === 'one_time') {
-        baseServiceAmountInCents += service.price;
-      } else { // daily
-        baseServiceAmountInCents += service.price * numberOfDays;
-      }
-    });
+    baseServiceAmountInCents = serviceTotal(data.services.map(withUnit), numberOfDays);
     
     // Calculate total amount client pays (base + platform fee + stripe fee)
     const platformFeeInCents = calculatePlatformFee(baseServiceAmountInCents);

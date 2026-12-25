@@ -4,12 +4,14 @@ import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { createEmailTemplate, formatBookingDateRange, formatServicesList } from '../utils'
 import { getBaseAppUrl } from '@/lib/utils'
+import { rateSuffix } from '@/lib/booking/pricing'
 
 interface ServiceLineItem {
   serviceId: string
   paymentType: 'one_time' | 'daily'
   price: number
   name?: string
+  unit?: 'night'
 }
 
 // CLIENT: Admin updated booking prices
@@ -24,12 +26,12 @@ export function createAdminPriceUpdatedClientEmail(
 
   const currentServiceDetails = booking.services?.map(s => {
     const platform = services.find(ps => ps.id === s.serviceId)
-    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType }
+    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType, unit: s.unit }
   }) || []
 
   const previousServiceDetails = previousServices.map(s => {
     const platform = services.find(ps => ps.id === s.serviceId)
-    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType }
+    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType, unit: s.unit }
   })
 
   const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
@@ -103,10 +105,10 @@ Contractor: ${contractor.name}
 Date: ${dateRange}
 
 Previous Services:
-${previousServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${previousServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 Updated Services:
-${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 New Total: ${totalAmount}
 
@@ -139,12 +141,12 @@ export function createAdminPriceUpdatedContractorEmail(
 
   const currentServiceDetails = booking.services?.map(s => {
     const platform = services.find(ps => ps.id === s.serviceId)
-    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType }
+    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType, unit: s.unit }
   }) || []
 
   const previousServiceDetails = previousServices.map(s => {
     const platform = services.find(ps => ps.id === s.serviceId)
-    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType }
+    return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType, unit: s.unit }
   })
 
   const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
@@ -219,10 +221,10 @@ Client: ${client.name}
 Date: ${dateRange}
 
 Previous Services:
-${previousServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${previousServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 Updated Services:
-${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${currentServiceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 Your Updated Earnings: ${contractorEarnings}
 Total Client Payment: ${totalAmount}

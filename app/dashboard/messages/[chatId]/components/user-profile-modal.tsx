@@ -19,6 +19,7 @@ import { Client } from '@/types/client';
 import { Contractor } from '@/types/contractor';
 import { ChatParticipant } from '@/types/messaging';
 import { PlatformService } from '@/types/service';
+import { durationText, rateSuffix, rateText } from '@/lib/booking/pricing'
 
 interface UserProfileModalProps {
   isOpen: boolean;
@@ -122,22 +123,6 @@ export function UserProfileModal({ isOpen, onClose, participant, bookingId, curr
   }
   
   // Format price for display - fixing the Stripe cents formatting issue
-  function formatPrice(price: number, paymentType: 'one_time' | 'daily', numberOfDays: number = 1) {
-    // Convert from cents to dollars if price is over 100
-    // This handles the case where prices might be stored in cents in the database
-    const isInCents = price > 100 && price % 100 === 0;
-    const displayPrice = isInCents ? price / 100 : price;
-
-    if (paymentType === 'one_time') {
-      return `$${displayPrice.toFixed(2)}`;
-    } else {
-      // For daily services, show total and rate
-      const dailyRate = displayPrice;
-      const totalPrice = dailyRate * numberOfDays;
-      return `$${dailyRate.toFixed(2)}/day × ${numberOfDays} day${numberOfDays !== 1 ? 's' : ''} = $${totalPrice.toFixed(2)}`;
-    }
-  }
-  
   // Format booking date range
   function getBookingDateTimeRange(booking: Booking) {
     function parseLocalDate(dateStr?: string) {
@@ -338,7 +323,7 @@ export function UserProfileModal({ isOpen, onClose, participant, bookingId, curr
                       {booking.numberOfDays && booking.numberOfDays > 0 && (
                         <div className="flex items-center justify-between text-sm bg-muted/50 p-2 rounded-md mt-2">
                           <span className="font-medium">Duration:</span>
-                          <span>{booking.numberOfDays} day{booking.numberOfDays !== 1 ? 's' : ''}</span>
+                          <span>{durationText(booking.services, booking.numberOfDays)}</span>
                         </div>
                       )}
                     </div>
@@ -355,12 +340,12 @@ export function UserProfileModal({ isOpen, onClose, participant, bookingId, curr
                               <div className="flex flex-col">
                                 <span className="font-semibold">{service.name || getServiceName(service.serviceId)}</span>
                                 <span className="text-xs text-muted-foreground">
-                                  {service.paymentType === 'one_time' ? 'One-time payment' : 'Daily rate'}
+                                  {service.paymentType === 'one_time' ? 'One-time payment' : rateSuffix(service) === '/night' ? 'Nightly rate' : 'Daily rate'}
                                 </span>
                               </div>
                               <div className="text-right mt-2 sm:mt-0">
                                 <span className="font-bold">
-                                  {formatPrice(service.price, service.paymentType, booking.numberOfDays || 1)}
+                                  {rateText(service, booking.numberOfDays || 1)}
                                 </span>
                               </div>
                             </div>

@@ -606,7 +606,7 @@ function ContractorProfilePageContent() {
                         <div className="rounded-xl bg-green-50 px-3 py-2.5 ring-1 ring-green-200">
                           <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-green-700">Discount</div>
                           <div className="mt-1 font-semibold text-slate-900">
-                            {coupon.type === 'fixed_price' ? `$${coupon.value.toFixed(2)} per day` : `${coupon.value}% off`}
+                            {coupon.type === 'fixed_price' ? `$${coupon.value.toFixed(2)} per day or night` : `${coupon.value}% off`}
                           </div>
                         </div>
                         <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200">

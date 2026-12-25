@@ -33,6 +33,7 @@ import { MobileStepFooter } from '../components/mobile-step-footer'
 import { StatusBadge as DashboardStatusBadge } from '../components/status-badge'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import { cn, formatClockTime } from '@/lib/utils'
+import { allNightly, durationText, isOvernightName, rateSuffix, rateText, serviceTotal, withUnit } from '@/lib/booking/pricing'
 
 interface BookingListProps {
   bookings: Booking[]
@@ -80,17 +81,9 @@ const DEFAULT_DESKTOP_PAGINATION_HEIGHT = 88
 const DESKTOP_BOOKINGS_BOTTOM_BUFFER = 24
 const DESKTOP_BOOKINGS_FIT_SAFETY_BUFFER = 16
 
-// Helper to recalc total
+// Helper to recalc total: what the server would charge for these services now
 function calcEditTotal(services: any[], numDays: number) {
-  let total = 0
-  services.forEach(service => {
-    if (service.paymentType === 'one_time') {
-      total += service.price
-    } else {
-      total += service.price * numDays
-    }
-  })
-  return total
+  return serviceTotal(services.map(withUnit), numDays)
 }
 
 // Helper to check if booking can be edited (48-hour restriction for approved bookings)
@@ -527,7 +520,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
       setEditNumDays(editServicesModal.booking.numberOfDays || 1)
 
       // Calculate original total and set it
-      const originalTotal = calcEditTotal(editServicesModal.booking.services, editServicesModal.booking.numberOfDays || 1)
+      const originalTotal = serviceTotal(editServicesModal.booking.services, editServicesModal.booking.numberOfDays || 1)
       setEditTotal(originalTotal)
       setEditOriginalPrice(originalTotal / 100) // Convert to dollars
 
@@ -1068,26 +1061,6 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
     const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + formatClockTime(endTime) : ''}`;
     return `${startStr} — ${endStr}`;
   }
-
-  // Helper function to format service price
-  const formatServicePrice = (service: { price: number; paymentType: 'one_time' | 'daily' }, numberOfDays: number = 1) => {
-    if (!service || typeof service.price === 'undefined') return '';
-
-    const priceInDollars = service.price / 100;
-
-    if (service.paymentType === 'one_time') {
-      return `$${priceInDollars.toFixed(2)}`;
-    }
-    // For 'daily' or 'per_day' types
-    const dailyRateInDollars = priceInDollars;
-    const totalPriceInDollars = dailyRateInDollars * (numberOfDays > 0 ? numberOfDays : 1);
-
-    if (numberOfDays > 0) {
-      return `$${dailyRateInDollars.toFixed(2)}/day × ${numberOfDays} day${numberOfDays !== 1 ? 's' : ''} = $${totalPriceInDollars.toFixed(2)}`;
-    }
-    // If numberOfDays is not applicable or 0, just show base rate
-    return `$${dailyRateInDollars.toFixed(2)}${service.paymentType === 'daily' ? '/day' : ''}`;
-  };
 
   // Helper to convert price to dollars (assume all values are in dollars, never cents)
   const formatAmount = (amount: number) => {
@@ -1783,7 +1756,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                           <div>
                             <p className="mb-1.5 text-xs font-medium text-slate-500 sm:text-sm">Duration</p>
-                            <p className="text-sm font-semibold text-slate-900 sm:text-base">{detailBooking.numberOfDays} day{detailBooking.numberOfDays !== 1 ? 's' : ''}</p>
+                            <p className="text-sm font-semibold text-slate-900 sm:text-base">{durationText(detailBooking.services, detailBooking.numberOfDays)}</p>
                           </div>
                         </div>
                       </div>
@@ -1862,9 +1835,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               <div key={idx} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
                                 <div>
                                   <p className="text-sm font-semibold text-slate-900 sm:text-base">{platformService?.name || service.name || service.serviceId}</p>
-                                  <p className="text-xs text-slate-500 sm:text-sm">{service.paymentType === 'one_time' ? 'One-time payment' : 'Daily rate'}</p>
+                                  <p className="text-xs text-slate-500 sm:text-sm">{service.paymentType === 'one_time' ? 'One-time payment' : rateSuffix(service) === '/night' ? 'Nightly rate' : 'Daily rate'}</p>
                                 </div>
-                                <p className="text-base font-bold text-slate-900 sm:text-lg">{formatServicePrice(service, detailBooking.numberOfDays || 1)}</p>
+                                <p className="text-base font-bold text-slate-900 sm:text-lg">{rateText(service, detailBooking.numberOfDays || 1)}</p>
                               </div>
                             )
                           })}
@@ -2102,6 +2075,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               unavailableDates={unavailableDatesForCalendar}
                               className="w-full"
                               compact
+                              nightly={allNightly(editServices.map(withUnit))}
                             />
                           </div>
 
@@ -2120,7 +2094,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               <div className="space-y-3">
                                 <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
                                   <span className="text-sm font-medium text-slate-700">Duration</span>
-                                  <span className="text-sm font-bold text-blue-800">{editNumDays} day{editNumDays !== 1 ? 's' : ''}</span>
+                                  <span className="text-sm font-bold text-blue-800">{durationText(editServices.map(withUnit), editNumDays)}</span>
                                 </div>
                                 <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
                                   <span className="text-sm font-medium text-slate-700">Updated total, with fees</span>
@@ -2175,8 +2149,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                   <div className="min-w-0 flex-1">
                                     <h4 className="mb-1 text-sm font-semibold text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-[15px]">{platformService?.name || offering.serviceId}</h4>
                                     <div className="flex items-center justify-between gap-3">
-                                      <span className="text-sm font-bold text-emerald-600 sm:text-base">${(offering.price / 100).toFixed(2)}{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? '/day' : ''}</span>
-                                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500 sm:text-xs">{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? 'Daily rate' : 'One-time fee'}</span>
+                                      <span className="text-sm font-bold text-emerald-600 sm:text-base">${(offering.price / 100).toFixed(2)}{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? (isOvernightName(platformService?.name) ? '/night' : '/day') : ''}</span>
+                                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500 sm:text-xs">{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? (isOvernightName(platformService?.name) ? 'Nightly rate' : 'Daily rate') : 'One-time fee'}</span>
                                     </div>
                                     {platformService?.description ? <p className="mt-2 text-xs text-slate-600 sm:text-sm">{platformService.description}</p> : null}
                                   </div>
@@ -2207,7 +2181,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           <div className="space-y-3 lg:space-y-1.5">
                             <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
                               <span className="text-sm font-medium text-slate-700">Duration</span>
-                              <span className="text-sm font-bold text-blue-800">{editNumDays} day{editNumDays !== 1 ? 's' : ''}</span>
+                              <span className="text-sm font-bold text-blue-800">{durationText(editServices.map(withUnit), editNumDays)}</span>
                             </div>
                             {editAppliedCoupon && editQuote ? (
                               <div className="flex justify-between rounded-xl border border-green-200 bg-green-50 px-3 py-2">
@@ -2423,7 +2397,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             return (
                               <div key={idx} className="mb-1">
                                 <div className="font-medium text-slate-900">{platformService?.name || service.name || service.serviceId}</div>
-                                <div className="text-xs text-slate-500">{formatServicePrice(service, paymentConfirmModal.booking?.numberOfDays || 1)}</div>
+                                <div className="text-xs text-slate-500">{rateText(service, paymentConfirmModal.booking?.numberOfDays || 1)}</div>
                               </div>
                             )
                           })}

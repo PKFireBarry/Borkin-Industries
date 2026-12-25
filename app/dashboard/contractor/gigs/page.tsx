@@ -1,6 +1,7 @@
 "use client"
 import { DeclineDialog } from '../components/decline-dialog'
-import { NotStartedWarning } from '../components/not-started-warning'
+import { OpensAtStart } from '../components/opens-at-start'
+import { visitHasStarted } from '@/lib/booking/visit-start'
 import { sitterEarnings } from '@/lib/booking/earnings'
 import { formatClockTime } from '@/lib/utils'
 import { useRequireRole } from '../../use-require-role'
@@ -31,6 +32,7 @@ import { RailDots } from '../../components/rail-dots'
 import { StatusBadge } from '../../components/status-badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
+import { durationText, rateSuffix, rateText, serviceTotal } from '@/lib/booking/pricing'
 
 // Define Gig interface directly without extending Booking
 interface Gig {
@@ -769,19 +771,6 @@ function ContractorGigsPageContent() {
 
   // Format price for display
   // Service prices attached to booking services are stored in cents.
-  const formatPrice = (price: number, paymentType: 'one_time' | 'daily', numberOfDays: number = 1) => {
-    const normalizedPrice = price / 100
-
-    if (paymentType === 'one_time') {
-      return `$${normalizedPrice.toFixed(2)}`;
-    } else {
-      // For daily services, show total and rate
-      const dailyRate = normalizedPrice;
-      const totalPrice = dailyRate * numberOfDays;
-      return `$${dailyRate.toFixed(2)}/day × ${numberOfDays} day${numberOfDays !== 1 ? 's' : ''} = $${totalPrice.toFixed(2)}`;
-    }
-  };
-
   // Add a helper function to get service names
   const getServiceNames = (gig: Gig) => {
     if (!gig.services || gig.services.length === 0) {
@@ -808,14 +797,7 @@ function ContractorGigsPageContent() {
       return gig.paymentAmount || 0;
     }
 
-    const numberOfDays = gig.numberOfDays || 1;
-    return gig.services.reduce((total, service) => {
-      if (service.paymentType === 'daily') {
-        return total + (service.price * numberOfDays);
-      } else {
-        return total + service.price;
-      }
-    }, 0);
+    return serviceTotal(gig.services, gig.numberOfDays || 1);
   };
 
   // When detailGig is set, start loading state
@@ -1103,8 +1085,9 @@ function ContractorGigsPageContent() {
                       )}
 
                       {gig.status === 'approved' && !gig.contractorCompleted && (
+                        <div>
                         <Button
-                          disabled={actionLoading?.gigId === gig.id}
+                          disabled={actionLoading?.gigId === gig.id || !visitHasStarted(gig)}
                           onClick={() => setConfirmCompleteGigId(gig.id)}
                           variant="petCta"
                           size="pill"
@@ -1119,6 +1102,8 @@ function ContractorGigsPageContent() {
                             'Mark Complete'
                           )}
                         </Button>
+                        <OpensAtStart booking={gig} />
+                        </div>
                       )}
 
                       {gig.status === 'approved' && gig.contractorCompleted ? (
@@ -1447,7 +1432,7 @@ function ContractorGigsPageContent() {
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="w-5 h-5 flex items-center justify-center flex-shrink-0">📅</span>
-                        <span className="text-slate-700">{detailGig.numberOfDays} day{detailGig.numberOfDays !== 1 ? 's' : ''}</span>
+                        <span className="text-slate-700">{durationText(detailGig.services, detailGig.numberOfDays || 1)}</span>
                       </div>
                     </div>
                   </div>
@@ -1459,11 +1444,11 @@ function ContractorGigsPageContent() {
                         <div className="flex flex-col">
                           <span className="font-semibold text-sm sm:text-base text-slate-900 break-words">{service.name || service.serviceId}</span>
                           <span className="text-xs sm:text-sm text-slate-600">
-                            {service.paymentType === 'one_time' ? 'One-time payment' : 'Daily rate'}
+                            {service.paymentType === 'one_time' ? 'One-time payment' : rateSuffix(service) === '/night' ? 'Nightly rate' : 'Daily rate'}
                           </span>
                         </div>
                         <div className="text-left sm:text-right">
-                          <span className="font-bold text-base sm:text-lg text-slate-900 break-words">{formatPrice(service.price, service.paymentType, detailGig.numberOfDays || 1)}</span>
+                          <span className="font-bold text-base sm:text-lg text-slate-900 break-words">{rateText(service, detailGig.numberOfDays || 1)}</span>
                         </div>
                       </div>
                     )) : (
@@ -1659,7 +1644,6 @@ function ContractorGigsPageContent() {
                   <p className="text-sm text-slate-700">
                     Marking a gig complete tells the client the booking is finished and starts the payment confirmation flow.
                   </p>
-                  <NotStartedWarning startDate={gigs.find((g) => g.id === confirmCompleteGigId)?.startDate} />
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Only continue if you have fully completed the service. If anything is still outstanding, choose Cancel and return later.
                   </div>

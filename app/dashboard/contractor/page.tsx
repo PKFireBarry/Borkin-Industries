@@ -1,6 +1,7 @@
 "use client"
 import { DeclineDialog } from './components/decline-dialog'
-import { NotStartedWarning } from './components/not-started-warning'
+import { OpensAtStart } from './components/opens-at-start'
+import { visitHasStarted } from '@/lib/booking/visit-start'
 import { sitterEarnings } from '@/lib/booking/earnings'
 import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useState } from 'react'
@@ -586,6 +587,7 @@ function ContractorDashboardHomeContent() {
                                 </Button>
                               </div>
                             ) : booking.status === 'approved' && !booking.contractorCompleted ? (
+                              <div>
                               <Button
                                 type="button"
                                 variant="petCta"
@@ -595,11 +597,13 @@ function ContractorDashboardHomeContent() {
                                     event.stopPropagation()
                                     setConfirmCompleteBookingId(booking.id)
                                   }}
-                                  disabled={actionLoading?.bookingId === booking.id}
+                                  disabled={actionLoading?.bookingId === booking.id || !visitHasStarted(booking)}
                                   className="w-full justify-center"
                                 >
                                 {actionLoading?.bookingId === booking.id && actionLoading.action === 'complete' ? 'Marking Complete...' : 'Mark Complete'}
                               </Button>
+                              <OpensAtStart booking={booking} />
+                              </div>
                             ) : booking.status === 'approved' && booking.contractorCompleted ? (
                               <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700">
                                 Awaiting client confirmation
@@ -661,7 +665,6 @@ function ContractorDashboardHomeContent() {
                   <p className="text-sm text-slate-700">
                     Marking a gig complete tells the client the booking is finished and starts the payment confirmation flow.
                   </p>
-                  <NotStartedWarning startDate={bookings.find((b) => b.id === confirmCompleteBookingId)?.startDate} />
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Only continue if you have fully completed the service. If anything is still outstanding, choose Cancel and return later.
                   </div>

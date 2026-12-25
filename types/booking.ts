@@ -8,6 +8,7 @@ export interface Booking {
   services: {
     serviceId: string
     paymentType: 'one_time' | 'daily'
+    unit?: 'night'
     price: number // Price in cents
     name?: string // Optional service name for display
   }[]

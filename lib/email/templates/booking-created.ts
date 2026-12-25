@@ -3,6 +3,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { createEmailTemplate, formatBookingDateRange, formatServicesList } from '../utils'
+import { rateSuffix } from '@/lib/booking/pricing'
 
 // CLIENT: Booking request created (pending contractor approval)
 export function createBookingRequestClientEmail(
@@ -16,7 +17,8 @@ export function createBookingRequestClientEmail(
     return {
       name: platformService?.name || bookingService.name || bookingService.serviceId,
       price: bookingService.price,
-      paymentType: bookingService.paymentType
+      paymentType: bookingService.paymentType,
+      unit: bookingService.unit
     }
   }) || []
 
@@ -103,7 +105,7 @@ Email: ${contractor.email}
 Date & Time: ${dateRange}
 
 Services Requested:
-${serviceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${serviceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 Total Amount: ${totalAmount}
 
@@ -142,7 +144,8 @@ export function createNewGigRequestContractorEmail(
     return {
       name: platformService?.name || bookingService.name || bookingService.serviceId,
       price: bookingService.price,
-      paymentType: bookingService.paymentType
+      paymentType: bookingService.paymentType,
+      unit: bookingService.unit
     }
   }) || []
 
@@ -223,7 +226,7 @@ Location: ${[client.address, client.city, client.state].filter(Boolean).join(', 
 Date & Time: ${dateRange}
 
 Services Requested:
-${serviceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${s.paymentType === 'daily' ? '/day' : ''}`).join('\n')}
+${serviceDetails.map(s => `- ${s.name} - $${(s.price / 100).toFixed(2)}${rateSuffix(s)}`).join('\n')}
 
 Your Earnings: ${contractorEarnings}
 

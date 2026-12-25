@@ -5,7 +5,7 @@ import { getAllPlatformServices } from '@/lib/firebase/services'
 import type { Booking } from '@/types/booking'
 
 type BookingService = NonNullable<Booking['services']>[number]
-import { applyCoupon, bookingDays, priceWithFees, serviceTotal } from './pricing'
+import { applyCoupon, billedUnits, bookingDays, priceWithFees, serviceTotal, withUnit } from './pricing'
 
 /** A problem the person can read and act on. */
 export class QuoteError extends Error {}
@@ -34,15 +34,15 @@ export async function quoteBooking(input: {
 
   const services: BookingService[] = ids.map((id) => {
     const booked = input.booked?.find((s) => s.serviceId === id)
-    if (booked) return booked
+    if (booked) return withUnit({ ...booked, name: booked.name || names.get(id) || id })
     const offering = offerings.find((o) => o.serviceId === id)
     if (!offering || !(offering.price > 0)) throw new QuoteError('That sitter no longer offers one of these services.')
-    return {
+    return withUnit<BookingService>({
       serviceId: id,
       price: offering.price,
       paymentType: offering.paymentType === 'one_time' ? 'one_time' : 'daily',
       name: names.get(id) || id,
-    }
+    })
   })
 
   const originalBase = serviceTotal(services, days)
@@ -59,7 +59,7 @@ export async function quoteBooking(input: {
       if (result.isValid) coupon = result.coupon || null
     }
     if (!coupon) throw new QuoteError('That coupon is no longer valid. Remove it and try again.')
-    base = applyCoupon(originalBase, days, coupon)
+    base = applyCoupon(originalBase, billedUnits(services, days), coupon)
     couponCode = coupon.code
   }
   if (base <= 0) throw new QuoteError('The total for these services must be more than zero.')

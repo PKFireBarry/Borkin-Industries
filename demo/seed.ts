@@ -97,6 +97,31 @@ export function seed(persona: Persona): Record<string, any> {
       created: Math.floor((Date.now() - 12 * DAY) / 1000), metadata: {}, transfer_data: { destination: 'acct_demo_contractor', amount: 2000 },
     }
   }
+  // Two accepted visits for the sitter: one under way, so Mark Complete can be
+  // tried, and an overnight stay still to come, billed per night.
+  if (persona.client === 'ready' && persona.contractor === 'ready') {
+    const accepted = (id: string, rest: Record<string, unknown>, cents: number, base: number) => {
+      docs[`bookings/${id}`] = {
+        id, clientId: client.id, contractorId: sitter.id, contractorName: 'Sam Rivera', contractorPhone: '555-0102',
+        petIds: ['pet_biscuit'], status: 'approved', paymentStatus: 'pending', paymentAmount: cents / 100,
+        baseServiceAmount: base / 100, paymentIntentId: `pi_${id}`, createdAt: iso(-3), updatedAt: iso(-2), ...rest,
+      }
+      docs[`demo_stripe/intents/pi_${id}`] = {
+        id: `pi_${id}`, amount: cents, currency: 'usd', customer: 'cus_demo_client', status: 'requires_capture',
+        created: Math.floor((Date.now() - 3 * DAY) / 1000), metadata: {}, transfer_data: { destination: 'acct_demo_contractor', amount: base },
+      }
+    }
+    accepted('demo_started', {
+      services: [{ serviceId: 'drop_in', paymentType: 'one_time', price: 2000, name: 'Drop In' }], serviceType: 'drop_in',
+      startDate: iso(-1, 14), endDate: iso(0, 15), numberOfDays: 2, time: { startTime: '09:00', endTime: '10:00' },
+      platformFee: 1, stripeFee: 0.88,
+    }, 2188, 2000)
+    accepted('demo_overnight', {
+      services: [{ serviceId: 'overnight', paymentType: 'daily', unit: 'night', price: 6500, name: 'Overnight Stays' }], serviceType: 'overnight',
+      startDate: iso(11, 23), endDate: iso(13, 13), numberOfDays: 3, time: { startTime: '18:00', endTime: '08:00' },
+      platformFee: 6.5, stripeFee: 4.07,
+    }, 14057, 13000)
+  }
   docs['coupons/demo_coupon'] = {
     id: 'demo_coupon', code: 'DEMO10', name: '10% off', type: 'percentage', value: 10, isActive: true, usageCount: 0,
     contractorId: sitter.id, createdAt: iso(-30), updatedAt: iso(-30), createdBy: USERS.admin.id,

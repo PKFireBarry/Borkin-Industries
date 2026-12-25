@@ -20,6 +20,7 @@ import { ModalShell } from '@/app/dashboard/components/modal-shell';
 import { ModalHeader } from '@/app/dashboard/components/modal-header';
 import { RailDots } from '@/app/dashboard/components/rail-dots';
 import { useRailScroll } from '@/hooks/use-rail-scroll';
+import { isOvernightName } from '@/lib/booking/pricing'
 
 const DEFAULT_DESKTOP_PAGINATION_HEIGHT = 96
 const DESKTOP_SERVICES_BOTTOM_BUFFER = 72
@@ -206,7 +207,7 @@ export function ContractorProfileServiceManager({
   const formatPriceWithType = (offering: ContractorServiceOffering) => {
     const formattedPrice = `$${(offering.price / 100).toFixed(2)}`;
     return offering.paymentType === 'daily' 
-      ? `${formattedPrice}/day`
+      ? `${formattedPrice}${isOvernightName(getServiceName(offering.serviceId)) ? '/night' : '/day'}`
       : formattedPrice;
   };
 
@@ -311,7 +312,7 @@ export function ContractorProfileServiceManager({
                   <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Type</div>
                   <div className="mt-1 flex items-center gap-1.5 font-semibold text-slate-900">
                     {offering.paymentType === 'daily' ? <CalendarClock className="h-3.5 w-3.5" /> : <Layers3 className="h-3.5 w-3.5" />}
-                    <span>{offering.paymentType === 'daily' ? 'Daily rate' : 'One-time fee'}</span>
+                    <span>{offering.paymentType === 'daily' ? (isOvernightName(getServiceName(offering.serviceId)) ? 'Nightly rate' : 'Daily rate') : 'One-time fee'}</span>
                   </div>
                 </div>
               </div>
@@ -593,7 +594,7 @@ export function ContractorProfileServiceManager({
                                 >
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="daily" id={`daily-${service.serviceId}`} />
-                                    <Label htmlFor={`daily-${service.serviceId}`} className="cursor-pointer">Daily Rate</Label>
+                                    <Label htmlFor={`daily-${service.serviceId}`} className="cursor-pointer">{isOvernightName(getServiceName(service.serviceId)) ? 'Nightly Rate' : 'Daily Rate'}</Label>
                                   </div>
                                   <div className="flex items-center space-x-2">
                                     <RadioGroupItem value="one_time" id={`one_time-${service.serviceId}`} />
@@ -657,7 +658,7 @@ export function ContractorProfileServiceManager({
                     <RadioGroup name="paymentType" defaultValue={editingOffering.paymentType || 'daily'} className="mt-2" key={`payment-${editFormKey}`}>
                       <div className="flex items-center space-x-2">
                         <RadioGroupItem value="daily" id={`edit-daily-${editingOffering.serviceId}-${editFormKey}`} />
-                        <Label htmlFor={`edit-daily-${editingOffering.serviceId}-${editFormKey}`} className="cursor-pointer">Daily Rate (charged per day)</Label>
+                        <Label htmlFor={`edit-daily-${editingOffering.serviceId}-${editFormKey}`} className="cursor-pointer">{isOvernightName(getServiceName(editingOffering.serviceId)) ? 'Nightly Rate (charged per night)' : 'Daily Rate (charged per day)'}</Label>
                       </div>
                       <div className="flex items-center space-x-2">
                         <RadioGroupItem value="one_time" id={`edit-one_time-${editingOffering.serviceId}-${editFormKey}`} />

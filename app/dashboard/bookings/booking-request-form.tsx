@@ -35,6 +35,7 @@ import { cn } from '@/lib/utils'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { SectionHeader } from '../components/section-header'
+import { allNightly, billedUnits, isOvernightName, rateSuffix, serviceTotal, serviceUnits, withUnit } from '@/lib/booking/pricing'
 
 
 // REMOVED Unused constant
@@ -228,10 +229,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
 
   // Check if overnight stay is selected
   const hasOvernightStay = useMemo(() => {
-    return selectedServices.some(service =>
-      service.name.toLowerCase().includes('overnight') ||
-      service.name.toLowerCase().includes('stay')
-    );
+    return selectedServices.some(service => isOvernightName(service.name));
   }, [selectedServices]);
 
   const [numberOfDays, setNumberOfDays] = useState<number>(0);
@@ -369,7 +367,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
             // For fixed_price coupons, result.finalPrice is the per-day price in cents
             const fixedPricePerDayInCents = result.finalPrice;
             const fixedPricePerDayInDollars = fixedPricePerDayInCents / 100;
-            const totalFixedPrice = fixedPricePerDayInDollars * numberOfDays;
+            const totalFixedPrice = fixedPricePerDayInDollars * billedUnits(selectedServices.map(withUnit), numberOfDays);
             setCalculatedTotalPrice(totalFixedPrice);
           } else if (result.coupon.type === 'percentage') {
             // For percentage coupons, result.finalPrice is the total discounted amount in cents
@@ -401,16 +399,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
 
     // Only calculate if we have days and services
     if (days > 0 && selectedServices.length > 0) {
-      let total = 0;
-
-      // Calculate for each service based on its payment type
-      selectedServices.forEach(service => {
-        if (service.paymentType === 'one_time') {
-          total += service.price;
-        } else { // daily
-          total += service.price * days;
-        }
-      });
+      const total = serviceTotal(selectedServices.map(withUnit), days);
 
       // Convert cents to dollars
       const basePrice = total / 100;
@@ -528,10 +517,8 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
   const getServiceName = (serviceId: string) =>
     platformServices.find(ps => ps.id === serviceId)?.name || serviceId;
 
-  const formatPrice = (price: number, paymentType: 'one_time' | 'daily') => {
-    const formattedPrice = `$${(price / 100).toFixed(2)}`;
-    return paymentType === 'daily' ? `${formattedPrice}/day` : formattedPrice;
-  };
+  const formatPrice = (price: number, paymentType: 'one_time' | 'daily', name?: string) =>
+    `$${(price / 100).toFixed(2)}${rateSuffix(withUnit({ paymentType, name }))}`;
 
   // Coupon validation and application
   const handleApplyCoupon = async () => {
@@ -564,7 +551,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
           // For fixed_price coupons, result.finalPrice is the per-day price in cents
           const fixedPricePerDayInCents = result.finalPrice;
           const fixedPricePerDayInDollars = fixedPricePerDayInCents / 100;
-          const totalFixedPrice = fixedPricePerDayInDollars * numberOfDays;
+          const totalFixedPrice = fixedPricePerDayInDollars * billedUnits(selectedServices.map(withUnit), numberOfDays);
           setCalculatedTotalPrice(totalFixedPrice);
         } else if (result.coupon.type === 'percentage') {
           // For percentage coupons, result.finalPrice is the total discounted amount in cents
@@ -775,6 +762,8 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     return selectedServices.some(s => s.serviceId === serviceId);
   };
 
+  const billedCount = billedUnits(selectedServices.map(withUnit), numberOfDays)
+  const billedWord = allNightly(selectedServices.map(withUnit)) ? 'night' : 'day'
   const hasSummaryReady = numberOfDays > 0 && selectedServices.length > 0 && calculatedTotalPrice
 
   const mobileSteps = [
@@ -1134,7 +1123,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                 {selectedServices.map(service => (
                   <div key={service.serviceId} className="flex items-center gap-2 rounded-full border border-emerald-200 bg-gradient-to-r from-emerald-50 to-emerald-100 px-3 py-1.5">
                     <span className="text-xs font-medium text-emerald-800 sm:text-sm">
-                      {service.name} ({formatPrice(service.price, service.paymentType)})
+                      {service.name} ({formatPrice(service.price, service.paymentType, service.name)})
                     </span>
                     <button
                       type="button"
@@ -1195,10 +1184,10 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                         </h4>
                         <div className="flex items-center justify-between gap-3">
                           <span className="text-sm font-bold text-emerald-600 sm:text-base">
-                            {formatPrice(service.price, service.paymentType)}
+                            {formatPrice(service.price, service.paymentType, serviceName)}
                           </span>
                           <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500 sm:text-xs">
-                            {service.paymentType === 'daily' ? 'Daily rate' : 'One-time fee'}
+                            {service.paymentType === 'daily' ? (isOvernightName(serviceName) ? 'Nightly rate' : 'Daily rate') : 'One-time fee'}
                           </span>
                         </div>
                       </div>
@@ -1251,6 +1240,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
               bookings={contractorBookings}
               className="w-full"
               compact
+              nightly={billedWord === 'night'}
             />
           </div>
 
@@ -1399,18 +1389,18 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
             <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-4 lg:mb-2 lg:gap-2">
               <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3 lg:p-1.5">
                 <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Duration</p>
-                <p className="text-base font-bold text-blue-900 sm:text-2xl">{numberOfDays}</p>
-                <p className="text-[11px] text-blue-600 sm:text-sm">day{numberOfDays !== 1 ? 's' : ''}</p>
+                <p className="text-base font-bold text-blue-900 sm:text-2xl">{billedCount}</p>
+                <p className="text-[11px] text-blue-600 sm:text-sm">{billedWord}{billedCount !== 1 ? 's' : ''}</p>
               </div>
               <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3 lg:p-1.5">
-                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Daily Hours</p>
+                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">{billedWord === 'night' ? 'Nightly Hours' : 'Daily Hours'}</p>
                 <p className="text-base font-bold text-blue-900 sm:text-2xl">{hoursPerDay}</p>
                 <p className="text-[11px] text-blue-600 sm:text-sm">hour{hoursPerDay !== 1 ? 's' : ''}</p>
               </div>
               <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3 lg:p-1.5">
                 <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Total Hours</p>
-                <p className="text-base font-bold text-blue-900 sm:text-2xl">{numberOfDays * hoursPerDay}</p>
-                <p className="text-[11px] text-blue-600 sm:text-sm">hour{numberOfDays * hoursPerDay !== 1 ? 's' : ''}</p>
+                <p className="text-base font-bold text-blue-900 sm:text-2xl">{billedCount * hoursPerDay}</p>
+                <p className="text-[11px] text-blue-600 sm:text-sm">hour{billedCount * hoursPerDay !== 1 ? 's' : ''}</p>
               </div>
             </div>
 
@@ -1419,16 +1409,14 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                 <h4 className="mb-2 text-sm font-semibold text-slate-900 sm:mb-3">Services Breakdown:</h4>
                 <div className="space-y-1.5 sm:space-y-2">
                   {selectedServices.map(service => {
-                    const servicePrice = service.paymentType === 'one_time'
-                      ? service.price
-                      : service.price * numberOfDays;
+                    const servicePrice = service.price * serviceUnits(withUnit(service), numberOfDays);
 
                     return (
                       <div key={service.serviceId} className="flex items-center justify-between rounded-lg border border-blue-200/30 bg-white/60 px-3 py-2">
                         <div className="min-w-0 pr-3">
                           <span className="text-sm font-medium text-slate-900">{service.name}</span>
                           <span className="ml-2 text-xs text-slate-600 sm:text-sm">
-                            ({service.paymentType === 'daily' ? 'Daily' : 'One-time'})
+                            ({rateSuffix(withUnit(service)) === '/night' ? 'Per night' : service.paymentType === 'daily' ? 'Daily' : 'One-time'})
                           </span>
                         </div>
                         <span className="shrink-0 text-sm font-bold text-blue-900 sm:text-base">${(servicePrice / 100).toFixed(2)}</span>

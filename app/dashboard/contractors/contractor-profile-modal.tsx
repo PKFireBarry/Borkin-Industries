@@ -19,6 +19,7 @@ import { ModalShell } from '../components/modal-shell'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { SectionHeader } from '../components/section-header'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
+import { isOvernightName } from '@/lib/booking/pricing'
 
 interface ContractorProfileModalProps {
   contractor: Contractor | null
@@ -287,7 +288,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
                             {(offering.price / 100).toFixed(2)}
                           </div>
                           <Badge variant="outline" className="mt-1 text-[10px]">
-                            {offering.paymentType === 'daily' ? 'per day' : 'one-time'}
+                            {offering.paymentType === 'daily' ? (isOvernightName(getServiceName(offering.serviceId)) ? 'per night' : 'per day') : 'one-time'}
                           </Badge>
                         </div>
                       </div>
