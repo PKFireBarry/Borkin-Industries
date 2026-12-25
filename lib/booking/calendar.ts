@@ -199,6 +199,10 @@ export function withoutBooking(calendar: Calendar | undefined, booking: Dates, o
   return { unavailableDates, dailyAvailability }
 }
 
+/** Whether two calendars hold the same blocks. */
+export const sameCalendar = (a?: Calendar | null, b?: Calendar | null) =>
+  calendarBlocks(a).map(key).sort().join() === calendarBlocks(b).map(key).sort().join()
+
 /**
  * One-time repair: moves blocks that older evening gigs left on the wrong day to
  * the right one. Only gigs that end today or later are looked at, and the sitter's
@@ -228,5 +232,6 @@ export function repairedCalendar(calendar: Calendar | undefined, accepted: Dates
   const afterKeys = new Set(after.map(key))
   const freed = before.filter((b) => !afterKeys.has(key(b))).map(words)
   const blocked = after.filter((b) => !beforeKeys.has(key(b))).map(words)
-  return freed.length || blocked.length ? { next: next as Required<Calendar>, freed, blocked } : null
+  const why = wrong.map((b) => `The gig on ${words(bookingBlocks(b)[0])} was blocked a day late`)
+  return freed.length || blocked.length ? { next: next as Required<Calendar>, freed, blocked, why } : null
 }

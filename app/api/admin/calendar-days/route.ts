@@ -2,28 +2,44 @@ import { NextRequest, NextResponse } from 'next/server'
 import { collection, doc, getDocs, query, serverTimestamp, updateDoc, where } from 'firebase/firestore'
 import { db } from '@/firebase'
 import { forbidden, getCaller, unauthorized } from '@/lib/auth/api-guard'
-import { repairedCalendar } from '@/lib/booking/calendar'
+import { repairedCalendar, sameCalendar, type Calendar } from '@/lib/booking/calendar'
 import { getAllContractors } from '@/lib/firebase/contractors'
 import type { Booking } from '@/types/booking'
+import type { Contractor } from '@/types/contractor'
 
 /**
  * One-time repair for evening gigs that were blocked a day late on sitters' calendars.
  * GET only looks. POST saves, and only if the list is still the one the admin saw.
+ * Each calendar is copied before it changes, and POST with undo puts the copies back.
  */
-async function findRepairs() {
-  const [sitters, gigs] = await Promise.all([
-    getAllContractors(),
-    getDocs(query(collection(db, 'bookings'), where('status', 'in', ['approved', 'completed']))),
-  ])
+type Fixed = Contractor & { calendarBeforeFix?: { before: Required<Calendar>; after: Required<Calendar> } | null }
+
+const canUndo = (sitters: Fixed[]) => sitters.filter((s) => s.calendarBeforeFix)
+
+const calendarOf = (sitter: Fixed): Required<Calendar> => ({
+  unavailableDates: sitter.availability?.unavailableDates || [],
+  dailyAvailability: sitter.availability?.dailyAvailability || [],
+})
+
+const save = (id: string, calendar: Required<Calendar>, copy: Fixed['calendarBeforeFix']) =>
+  updateDoc(doc(db, 'contractors', id), {
+    'availability.unavailableDates': calendar.unavailableDates,
+    'availability.dailyAvailability': calendar.dailyAvailability,
+    calendarBeforeFix: copy,
+    updatedAt: serverTimestamp(),
+  })
+
+async function findRepairs(sitters: Fixed[]) {
+  const gigs = await getDocs(query(collection(db, 'bookings'), where('status', 'in', ['approved', 'completed'])))
   const accepted = gigs.docs.map((d) => ({ id: d.id, ...d.data() }) as Booking)
   return sitters.flatMap((sitter) => {
     const fix = repairedCalendar(sitter.availability, accepted.filter((b) => b.contractorId === sitter.id))
-    return fix ? [{ id: sitter.id, name: sitter.name || 'Unnamed sitter', ...fix }] : []
+    return fix ? [{ id: sitter.id, name: sitter.name || 'Unnamed sitter', before: calendarOf(sitter), ...fix }] : []
   })
 }
 
 const listed = (repairs: Awaited<ReturnType<typeof findRepairs>>) =>
-  repairs.map(({ id, name, freed, blocked }) => ({ id, name, freed, blocked }))
+  repairs.map(({ id, name, freed, blocked, why }) => ({ id, name, freed, blocked, why }))
 
 async function guard() {
   const caller = await getCaller()
@@ -32,7 +48,10 @@ async function guard() {
 
 export async function GET() {
   try {
-    return (await guard()) || NextResponse.json({ sitters: listed(await findRepairs()) })
+    const refused = await guard()
+    if (refused) return refused
+    const sitters: Fixed[] = await getAllContractors()
+    return NextResponse.json({ sitters: listed(await findRepairs(sitters)), canUndo: canUndo(sitters).length })
   } catch (error) {
     console.error('[admin/calendar-days] check failed:', error)
     return NextResponse.json({ error: 'The calendars could not be checked. Nothing was changed.' }, { status: 500 })
@@ -44,8 +63,25 @@ export async function POST(request: NextRequest) {
   if (refused) return refused
   const fixed: string[] = []
   try {
-    const { seen } = await request.json()
-    const repairs = await findRepairs()
+    const { seen, undo } = await request.json()
+    const everyone: Fixed[] = await getAllContractors()
+
+    if (undo) {
+      const changedSince: string[] = []
+      for (const sitter of canUndo(everyone)) {
+        const { before, after } = sitter.calendarBeforeFix!
+        // A calendar that moved on since the fix is left alone, so no newer gig or block is lost.
+        if (!sameCalendar(sitter.availability, after)) {
+          changedSince.push(sitter.name || 'Unnamed sitter')
+          continue
+        }
+        await save(sitter.id, before, null)
+        fixed.push(sitter.id)
+      }
+      return NextResponse.json({ undone: fixed.length, changedSince })
+    }
+
+    const repairs = await findRepairs(everyone)
     const sitters = listed(repairs)
     if (JSON.stringify(seen) !== JSON.stringify(sitters)) {
       return NextResponse.json(
@@ -53,14 +89,8 @@ export async function POST(request: NextRequest) {
         { status: 409 }
       )
     }
-    for (const { id, next, freed, blocked } of repairs) {
-      // Kept in the log, so a change can be put back by hand.
-      console.log('[admin/calendar-days]', JSON.stringify({ sitter: id, freed, blocked }))
-      await updateDoc(doc(db, 'contractors', id), {
-        'availability.unavailableDates': next.unavailableDates,
-        'availability.dailyAvailability': next.dailyAvailability,
-        updatedAt: serverTimestamp(),
-      })
+    for (const { id, before, next } of repairs) {
+      await save(id, next, { before, after: next })
       fixed.push(id)
     }
     return NextResponse.json({ fixed: fixed.length })
