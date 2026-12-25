@@ -25,6 +25,7 @@ const demoFakes = {
   nodemailer: "./demo/fakes/nodemailer.ts",
   // Demo email links are on screen, so they are never signed with a real secret.
   "@/lib/auth/completion-tokens": "./demo/fakes/completion-tokens.ts",
+  "@/lib/payments/auto-release-status": "./demo/fakes/auto-release-status.ts",
   "posthog-js": "./demo/fakes/posthog.ts",
   "@vercel/analytics/next": "./demo/fakes/analytics.tsx",
   "@demo/jar": { browser: "./demo/jar.browser.ts", default: "./demo/jar.server.ts" },

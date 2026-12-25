@@ -92,7 +92,7 @@ export function seed(persona: Persona): Record<string, any> {
       docs[`contractors/${sitter.id}`] = contractor(sitter.id, 'Sam Rivera', sitter.email, 'approved', stage === 'ready' ? 'acct_demo_contractor' : undefined)
     }
     if (stage === 'ready') {
-      for (const [id, price, type] of [['drop_in', 2000, 'one_time'], ['dog_walk', 1800, 'one_time'], ['overnight', 6500, 'daily'], ['boarding', 5500, 'daily']] as const) {
+      for (const [id, price, type] of [['drop_in', 2000, 'one_time'], ['dog_walk', 1800, 'one_time'], ['overnight', 6500, 'daily'], ['boarding', 5500, 'daily'], ['bath', 3000, 'one_time']] as const) {
         docs[`contractors/${sitter.id}/serviceOfferings/${id}`] = offering(sitter.id, id, price, type)
       }
       docs['demo_stripe/accounts/acct_demo_contractor'] = account('acct_demo_contractor', sitter.id, true)

@@ -1,3 +1,4 @@
+import { AutoReleaseNote } from '@/components/auto-release-note'
 import type { Booking } from '@/types/booking'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
@@ -1314,6 +1315,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                 <p className="text-xs italic text-slate-600 sm:text-sm">"{b.review.comment}"</p>
                               )}
                             </div>
+                          )}
+
+                          {b.status === 'approved' && b.paymentStatus === 'pending' && b.contractorCompleted && !b.clientCompleted && (
+                            <AutoReleaseNote reader="owner" doneVisit={b} />
                           )}
 
                           {/* Action Buttons */}

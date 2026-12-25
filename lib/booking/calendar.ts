@@ -114,6 +114,23 @@ export function doTimeSlotsOverlap(a: TimeSlot, b: TimeSlot): boolean {
 export const overlapping = (a: Block[], b: Block[]): Block[] =>
   b.filter((y) => a.some((x) => x.date === y.date && doTimeSlotsOverlap(x.slot || FULL_DAY, y.slot || FULL_DAY)))
 
+/**
+ * Evening-to-morning times to suggest for an overnight stay, without those that fall
+ * on something the sitter already has. A stay that would not end in the morning at the
+ * services' own length is suggested at 12 hours.
+ */
+export function overnightTimes(first: string, last: string, serviceMinutes: number, taken: Block[]): TimeSlot[] {
+  const clock = (at: number) => `${String(Math.floor(at / 60) % 24).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
+  return [17, 18, 19, 20, 21, 22].flatMap((hour) => {
+    const start = hour * 60
+    const end = start + serviceMinutes
+    const endsInMorning = end > 24 * 60 && end < 36 * 60
+    const slot = { startTime: clock(start), endTime: clock(endsInMorning ? end : start + 12 * 60) }
+    const stay = blocksFor(dayList(first, last), slot)
+    return overlapping(stay, taken).length ? [] : [slot]
+  })
+}
+
 /** Everything a sitter's calendar holds as taken. */
 export function calendarBlocks(calendar?: Calendar | null): Block[] {
   return [
