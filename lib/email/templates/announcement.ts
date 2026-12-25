@@ -31,7 +31,7 @@ export function createAnnouncementEmail(
     intro: paragraphs,
     card: [],
     action: button,
-    reason: kind === 'offer' ? 'You got this because you asked for news and offers from Borkin Industries.' : 'You got this because you have an account with Borkin Industries.',
+    reason: kind === 'offer' ? 'You got this because you asked for special offers from Borkin Industries.' : 'You got this because you have an account with Borkin Industries.',
     ...(kind === 'offer' && offer && { offer }),
   })
 }

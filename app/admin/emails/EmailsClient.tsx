@@ -186,7 +186,7 @@ function Write() {
           </div>
           {offer ? (
             <p className="text-sm text-muted-foreground">
-              Offers only go to pet owners who ticked &quot;news and offers&quot; in their profile, and carry a link to stop them.
+              Offers only go to pet owners who ticked &quot;special offers&quot; in their profile, and carry a link to stop them.
               {missingAddress ? <strong className="mt-1 block text-foreground">The law asks for your mailing address in every offer. Once it is added to the site&apos;s settings, you can send them.</strong> : null}
             </p>
           ) : null}

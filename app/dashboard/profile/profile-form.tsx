@@ -374,7 +374,7 @@ export function ProfileForm({ initialProfile, isEditing, onEditingChange }: Prof
               onCheckedChange={(on) => setForm((current) => ({ ...current, newsEmails: on === true }))}
               className="mt-0.5 h-5 w-5"
             />
-            <span>Email me news and offers from Borkin Industries. Every one has a link to stop them.</span>
+            <span>Email me special offers from Borkin Industries. Every one has a link to stop them.</span>
           </label>
           </div>
         </div>

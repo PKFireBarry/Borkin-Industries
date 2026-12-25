@@ -14,3 +14,9 @@ export function stayExtrasNote(services: { name?: string }[] = []): string | nul
   ].filter(Boolean)
   return extras.length ? `The ${extras.join(' and ')} can be done at any time during the overnight stay.` : null
 }
+
+/** The services that take up time of their own: with an overnight stay, a bath or nail trim fits inside it. */
+export function withOwnTime<T extends { name?: string }>(services: T[]): T[] {
+  if (!stayExtrasNote(services)) return services
+  return services.filter((s) => isOvernightName(s.name || '') || !/\b(bath|nail)/i.test(s.name || ''))
+}

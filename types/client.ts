@@ -66,7 +66,7 @@ export interface Client {
   updatedAt?: string // ISO date string
   status?: 'active' | 'inactive' | 'suspended'
   avatar?: string // URL to avatar image
-  newsEmails?: boolean // Said yes to news and offers by email. Off unless they turn it on.
+  newsEmails?: boolean // Said yes to special offers by email. Off unless they turn it on.
   bio?: string
   emergencyContact?: {
     name: string

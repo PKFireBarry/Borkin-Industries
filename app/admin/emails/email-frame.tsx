@@ -11,8 +11,9 @@ export function EmailFrame({ html, title }: { html: string; title: string }) {
       srcDoc={html}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       onLoad={(e) => {
-        const page = e.currentTarget.contentDocument?.documentElement
-        if (page) setHeight(page.scrollHeight)
+        // The body, because the page itself is never shorter than the frame around it.
+        const body = e.currentTarget.contentDocument?.body
+        if (body) setHeight(Math.ceil(body.getBoundingClientRect().height) + 2)
       }}
       style={{ height }}
       className="block w-full rounded-xl border bg-[#f3effc]"

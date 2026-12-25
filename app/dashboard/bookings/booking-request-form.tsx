@@ -38,7 +38,7 @@ import { MobileStepFooter } from '../components/mobile-step-footer'
 import { SectionHeader } from '../components/section-header'
 import { allNightly, billedUnits, bookingDays, isOvernightName, rateSuffix, serviceTotal, serviceUnits, withUnit } from '@/lib/booking/pricing'
 import { bookingBlocks, calendarBlocks, newYorkTime, overlapping, overnightTimes, today } from '@/lib/booking/calendar'
-import { stayExtrasNote } from '@/lib/booking/stay-extras'
+import { stayExtrasNote, withOwnTime } from '@/lib/booking/stay-extras'
 
 
 // REMOVED Unused constant
@@ -411,7 +411,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
         platformServices.find(ps => ps.id === selected.serviceId)
       ).filter(Boolean) as PlatformService[]
 
-      const totalDuration = calculateTotalDuration(selectedPlatformServices)
+      const totalDuration = calculateTotalDuration(withOwnTime(selectedPlatformServices))
       setTotalServiceDuration(totalDuration)
 
       // Calculate end time based on start time and total duration (applies to all services)

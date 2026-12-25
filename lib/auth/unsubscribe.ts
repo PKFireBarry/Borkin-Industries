@@ -2,7 +2,7 @@ import { generateCompletionToken, verifyCompletionToken } from '@/lib/auth/compl
 
 const PURPOSE = 'stop-news-emails'
 
-/** The signed query on a "Stop news and offers" link. It works without signing in. */
+/** The signed query on a "Stop special offers" link. It works without signing in. */
 export const unsubscribeQuery = (clientId: string) =>
   `?u=${encodeURIComponent(clientId)}&t=${generateCompletionToken(PURPOSE, clientId)}`
 

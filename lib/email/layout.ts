@@ -250,7 +250,7 @@ ${below.map((b) => `<tr><td class="b-side" style="padding:0 34px 26px;">${b.html
 <tr><td class="b-side" style="padding:0 26px 26px;"><table ${table} width="100%" bgcolor="${NIGHT}" style="border-collapse:separate;background-color:${NIGHT};border-radius:28px;"><tr><td style="padding:8px;"><table ${table} width="100%"><tr><td class="b-pad" align="center" style="border:2px dashed #5d4fa8;border-radius:21px;padding:22px 24px;">
 ${content.internal ? '' : `<p class="b-d" style="margin:0 0 4px;${DISPLAY}font-size:22px;line-height:1.2;color:#fffdfb;">Questions? We're here.</p>
 <p style="margin:0 0 14px;${BODY}font-size:16px;line-height:1.7;color:#e6defd;"><a href="mailto:${BUSINESS.email}" style="color:#e6defd;text-decoration:underline;">${BUSINESS.email}</a><br><a href="tel:+1${BUSINESS.phone.replace(/\D/g, '')}" style="color:#e6defd;text-decoration:underline;">${BUSINESS.phone}</a></p>`}
-<p style="margin:0;${BODY}font-size:13px;line-height:1.6;color:#b7acdf;">${h(content.reason)}<br>${h(BUSINESS.legalName)} &nbsp;&bull;&nbsp; <a href="${escapeHtml(link('/terms'))}" target="_blank" style="color:#b7acdf;text-decoration:underline;">Terms</a>${content.offer ? `<br>${h(content.offer.address)}<br><a href="${escapeHtml(link(content.offer.unsubscribePath))}" target="_blank" style="color:#e6defd;text-decoration:underline;">Stop news and offers</a>` : ''}</p>
+<p style="margin:0;${BODY}font-size:13px;line-height:1.6;color:#b7acdf;">${h(content.reason)}<br>${h(BUSINESS.legalName)} &nbsp;&bull;&nbsp; <a href="${escapeHtml(link('/terms'))}" target="_blank" style="color:#b7acdf;text-decoration:underline;">Terms</a>${content.offer ? `<br>${h(content.offer.address)}<br><a href="${escapeHtml(link(content.offer.unsubscribePath))}" target="_blank" style="color:#e6defd;text-decoration:underline;">Stop special offers</a>` : ''}</p>
 </td></tr></table></td></tr></table></td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
@@ -267,7 +267,7 @@ ${content.internal ? '' : `<p class="b-d" style="margin:0 0 4px;${DISPLAY}font-s
     content.link ? `${content.link.label}: ${link(content.link.path)}` : '',
     ...below.map((b) => b.text),
     content.internal ? '' : `Questions? Email ${BUSINESS.email} or call ${BUSINESS.phone}.`,
-    `--\n${content.reason}\n${BUSINESS.legalName}\nTerms: ${link('/terms')}${content.offer ? `\n${content.offer.address}\nStop news and offers: ${link(content.offer.unsubscribePath)}` : ''}`,
+    `--\n${content.reason}\n${BUSINESS.legalName}\nTerms: ${link('/terms')}${content.offer ? `\n${content.offer.address}\nStop special offers: ${link(content.offer.unsubscribePath)}` : ''}`,
   ])}\n`
 
   // A line break in a subject would end the header.

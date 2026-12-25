@@ -26,7 +26,13 @@ function drawing(content: EmailContent | undefined, link?: string): { text?: str
     ? { ...content.action, path: `/demo/email-button?to=${encodeURIComponent(link)}` }
     : content.action
   const card = content.card.map((b) => (b.kind === 'quote' ? { ...b, text: b.text.slice(0, 1200) } : b))
-  return { text: '', content: { ...content, action, card } }
+  let room = 1200
+  const intro = content.intro.map((p) => {
+    const part = p.slice(0, Math.max(0, room))
+    room -= p.length
+    return part
+  }).filter(Boolean)
+  return { text: '', content: { ...content, intro, action, card } }
 }
 
 /** Server side: keep one email. */
