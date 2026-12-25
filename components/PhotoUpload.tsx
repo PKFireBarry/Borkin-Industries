@@ -199,7 +199,8 @@ export function PhotoUpload({
       {label && <label className="block text-sm font-medium mb-1">{label}</label>}
       
       <div
-        className="relative flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-primary focus-within:border-primary transition-colors bg-muted/30"
+        // The avatars take this box's place while they are open, so the form stays the same height.
+        className={`relative ${showAvatars ? 'hidden' : 'flex'} flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-primary focus-within:border-primary transition-colors bg-muted/30`}
         tabIndex={0}
         onClick={() => inputRef.current?.click()}
         onDrop={handleDrop}
@@ -283,16 +284,6 @@ export function PhotoUpload({
       
       {avatars && (
         <div className="space-y-3">
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full rounded-full"
-            aria-expanded={showAvatars}
-            disabled={disabled || isUploading}
-            onClick={() => setShowAvatars((open) => !open)}
-          >
-            {showAvatars ? 'Hide avatars' : 'Pick an avatar instead'}
-          </Button>
           {showAvatars && (
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-3">
               {AVATARS.map((avatar) => (
@@ -311,6 +302,16 @@ export function PhotoUpload({
               ))}
             </div>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full rounded-full"
+            aria-expanded={showAvatars}
+            disabled={disabled || isUploading}
+            onClick={() => setShowAvatars((open) => !open)}
+          >
+            {showAvatars ? 'Use a photo instead' : 'Pick an avatar instead'}
+          </Button>
         </div>
       )}
 
