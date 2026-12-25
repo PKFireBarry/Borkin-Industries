@@ -1,6 +1,7 @@
 // The demo's outbox. The server drops each email into a short-lived cookie, and
 // the browser moves it into its own storage, where there is room to keep it.
 import { readCookies, writeCookie } from '@demo/jar'
+import type { EmailContent } from '@/lib/email/layout'
 import { pack, unpack } from './codec'
 
 const PREFIX = 'dm_'
@@ -14,10 +15,22 @@ export interface DemoMail {
   text: string
   /** The button in the email, as a path on this site. */
   link?: string
+  /** What the email is drawn from, small enough for a cookie. */
+  content?: EmailContent
+}
+
+// The email's own button goes through this demo, and very long messages are cut to fit.
+function drawing(content: EmailContent | undefined, link?: string): { text?: string; content?: EmailContent } {
+  if (!content) return {}
+  const action = content.action && link && content.action.path.includes('complete-from-email')
+    ? { ...content.action, path: `/demo/email-button?to=${encodeURIComponent(link)}` }
+    : content.action
+  const card = content.card.map((b) => (b.kind === 'quote' ? { ...b, text: b.text.slice(0, 1200) } : b))
+  return { text: '', content: { ...content, action, card } }
 }
 
 /** Server side: keep one email. */
-export async function keepMail(message: { to?: unknown; subject?: string; text?: string; html?: string }) {
+export async function keepMail(message: { to?: unknown; subject?: string; text?: string; html?: string; content?: EmailContent }) {
   const body = `${message.text || ''}\n${message.html || ''}`
   const found = body.match(/https?:\/\/[^\s"'<>]*complete-from-email[^\s"'<>]*/)?.[0]?.replace(/&amp;/g, '&')
   let link: string | undefined
@@ -34,7 +47,7 @@ export async function keepMail(message: { to?: unknown; subject?: string; text?:
     .trim()
     .slice(0, 900)
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-  const mail: DemoMail = { id, at: Date.now(), to: String(message.to || ''), subject: message.subject || '', text, link }
+  const mail: DemoMail = { id, at: Date.now(), to: String(message.to || ''), subject: message.subject || '', text, link, ...drawing(message.content, link) }
   await writeCookie(PREFIX + id, pack(JSON.stringify(mail)))
 }
 

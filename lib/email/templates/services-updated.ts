@@ -33,7 +33,7 @@ export function createServicesUpdatedContractorEmail(
   const owner = firstName(client.name)
   const was = changedFrom(booking, services, previousServices, previousDates)
   return buildEmail({
-    subject: `${client.name} changed their ${shortDates(booking)} booking. Can you still make it?`,
+    subject: `${statusReverted ? 'Re-Approval Required' : 'Booking Updated'} - ${client.name} (${shortDates(booking)})`,
     preview: 'Please accept or decline the new details.',
     tone: 'butter',
     icon: 'update',
@@ -70,7 +70,9 @@ export function createServicesUpdatedClientEmail(
   const sitter = firstName(contractor.name)
   const was = changedFrom(booking, services, previousServices, previousDates)
   return buildEmail({
-    subject: `Your changes are saved. ${contractor.name} needs to accept them`,
+    subject: statusReverted
+      ? `Booking Update Submitted - Re-Approval Pending from ${contractor.name}`
+      : `Booking Updated Successfully - ${contractor.name}`,
     preview: `Your booking is waiting for ${sitter} to accept.`,
     tone: 'butter',
     icon: 'update',

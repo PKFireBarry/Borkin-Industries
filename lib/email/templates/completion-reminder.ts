@@ -3,7 +3,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, money, ownerPrice, paths, shortDates, visitBlock } from '../utils'
+import { REASON, money, ownerPrice, paths, visitBlock } from '../utils'
 
 /**
  * To the pet owner: the sitter marked the visit complete. The first goes out right
@@ -22,8 +22,8 @@ export function createCompletionReminderEmail(
   const total = money(booking.paymentAmount || 0)
   return buildEmail({
     subject: last
-      ? `Last reminder: please confirm your ${shortDates(booking)} visit`
-      : `${contractor.name} finished your visit. Please confirm it`,
+      ? 'Final reminder: please confirm your completed pet care service'
+      : 'Your pet care service is complete - please confirm payment release',
     preview: `Confirming charges your card ${total} and pays ${sitter}.`,
     tone: 'butter',
     icon: 'bell',

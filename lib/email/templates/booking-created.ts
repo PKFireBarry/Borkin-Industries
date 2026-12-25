@@ -3,13 +3,13 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, contactRows, ownerPrice, paths, shortDates, sitterPrice, visitBlock } from '../utils'
+import { REASON, contactRows, ownerPrice, paths, sitterPrice, visitBlock } from '../utils'
 
 /** To the pet owner: their request is with the sitter. */
 export function createBookingRequestClientEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
   const sitter = firstName(contractor.name)
   return buildEmail({
-    subject: `Your request to ${contractor.name} for ${shortDates(booking)}`,
+    subject: 'Booking Request Submitted - Pending Approval',
     preview: `${sitter} still needs to accept it. Your card hasn't been charged.`,
     tone: 'sky',
     icon: 'request',
@@ -41,7 +41,7 @@ export function createBookingRequestClientEmail(booking: Booking, client: Client
 export function createNewGigRequestContractorEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
   const owner = firstName(client.name)
   return buildEmail({
-    subject: `New gig request from ${client.name} for ${shortDates(booking)}`,
+    subject: `New Gig Request - ${client.name} needs your services!`,
     preview: 'Accept or decline within 24 hours.',
     tone: 'butter',
     icon: 'paw',

@@ -3,13 +3,13 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, ownerPrice, paths, shortDates, visitBlock } from '../utils'
+import { REASON, ownerPrice, paths, visitBlock } from '../utils'
 
 /** To the pet owner: the visit is confirmed and their card was charged. */
 export function createBookingCompletedClientEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
   const sitter = firstName(contractor.name)
   return buildEmail({
-    subject: `Your receipt for ${contractor.name}, ${shortDates(booking)}`,
+    subject: 'Service Complete - Thank you for choosing Borkin Industries!',
     preview: 'Thank you for choosing Borkin Industries. Here is your receipt.',
     tone: 'mint',
     icon: 'receipt',

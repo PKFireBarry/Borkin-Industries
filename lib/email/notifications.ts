@@ -45,6 +45,8 @@ export async function deliver(to: string, email: Email, options: { replyTo?: str
     subject: email.subject,
     html: email.html,
     text: email.text,
+    // The demo's stand-in mailer lists the email on screen instead of sending it.
+    ...(process.env.NEXT_PUBLIC_DEMO === '1' && { content: email.content }),
   })
 }
 

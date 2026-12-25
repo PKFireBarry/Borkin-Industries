@@ -10,7 +10,7 @@ export interface ContactMessage {
 /** To the team: someone used the contact form. */
 export function createContactCompanyEmail({ name, email, subject, message }: ContactMessage): Email {
   return buildEmail({
-    subject: `Contact form: ${subject}`,
+    subject: `Contact Form: ${subject}`,
     preview: message.slice(0, 120),
     tone: 'lilac',
     icon: 'mail',
@@ -32,7 +32,7 @@ export function createContactCompanyEmail({ name, email, subject, message }: Con
  */
 export function createContactReplyEmail({ name }: ContactMessage): Email {
   return buildEmail({
-    subject: `Thanks for contacting ${BUSINESS.name}`,
+    subject: `Thank you for contacting ${BUSINESS.name}`,
     preview: 'We got your message and will reply within 24 hours on business days.',
     tone: 'lilac',
     icon: 'heart',

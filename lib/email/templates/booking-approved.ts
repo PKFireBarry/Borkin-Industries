@@ -3,13 +3,13 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, contactRows, ownerPrice, paths, shortDates, visitBlock } from '../utils'
+import { REASON, contactRows, ownerPrice, paths, visitBlock } from '../utils'
 
 /** To the pet owner: the sitter accepted. */
 export function createBookingApprovedClientEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
   const sitter = firstName(contractor.name)
   return buildEmail({
-    subject: `Confirmed: ${contractor.name} on ${shortDates(booking)}`,
+    subject: `Booking Confirmed! ${contractor.name} has approved your request`,
     preview: `${sitter} accepted your booking. You pay after the visit.`,
     tone: 'mint',
     icon: 'confirmed',

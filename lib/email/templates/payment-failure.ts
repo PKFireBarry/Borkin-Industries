@@ -3,7 +3,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, money, ownerPrice, paths, shortDates, visitBlock } from '../utils'
+import { REASON, money, ownerPrice, paths, visitBlock } from '../utils'
 
 const FAILURES: Array<[string, string]> = [
   ['insufficient_funds', "Your card didn't have enough funds."],
@@ -23,7 +23,7 @@ export function createPaymentFailureEmail(
   const sitter = firstName(contractor.name)
   const why = FAILURES.find(([word]) => failureReason?.toLowerCase().includes(word))?.[1] || "The card couldn't be charged."
   return buildEmail({
-    subject: `Your payment to ${contractor.name} didn't go through`,
+    subject: `Payment Issue - Action Required for ${contractor.name} booking`,
     preview: `${why} Please check your card and try again.`,
     tone: 'pink',
     icon: 'card',

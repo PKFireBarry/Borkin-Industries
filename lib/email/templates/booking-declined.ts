@@ -3,13 +3,13 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, paths, serviceNames, shortDates, visitBlock } from '../utils'
+import { REASON, paths, serviceNames, visitBlock } from '../utils'
 
 /** To the pet owner: the sitter turned the request down. */
 export function createBookingDeclinedClientEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
   const sitter = firstName(contractor.name)
   return buildEmail({
-    subject: `${contractor.name} can't take your ${shortDates(booking)} booking`,
+    subject: `Booking Update - ${contractor.name} is unavailable`,
     preview: "Your card wasn't charged. Other sitters may be free.",
     tone: 'pink',
     icon: 'cancelled',

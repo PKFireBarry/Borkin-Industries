@@ -3,7 +3,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, ownerPrice, paths, serviceLines, shortDates, sitterPrice, visitBlock } from '../utils'
+import { REASON, ownerPrice, paths, serviceLines, sitterPrice, visitBlock } from '../utils'
 
 type BookedServices = NonNullable<Booking['services']>
 
@@ -19,7 +19,7 @@ export function createAdminPriceUpdatedClientEmail(
   previousServices: BookedServices
 ): Email {
   return buildEmail({
-    subject: `New price for your ${shortDates(booking)} booking with ${contractor.name}`,
+    subject: 'Booking Updated — Invoice Adjustment',
     preview: 'Our team updated the price of your booking.',
     tone: 'lilac',
     icon: 'price',
@@ -45,7 +45,7 @@ export function createAdminPriceUpdatedContractorEmail(
   previousServices: BookedServices
 ): Email {
   return buildEmail({
-    subject: `New price for your ${shortDates(booking)} gig with ${client.name}`,
+    subject: 'Booking Updated — Invoice Adjustment Confirmed',
     preview: 'Our team updated what this gig pays.',
     tone: 'lilac',
     icon: 'price',

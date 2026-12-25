@@ -10,7 +10,7 @@ import { REASON, paths, serviceNames, shortDates, sitterPrice, visitBlock } from
 export function createContractorCancelledClientEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
   const sitter = firstName(contractor.name)
   return buildEmail({
-    subject: `${contractor.name} had to cancel your ${shortDates(booking)} booking`,
+    subject: `Booking Cancelled - ${contractor.name}`,
     preview: "Your card wasn't charged. We can help you rebook.",
     tone: 'pink',
     icon: 'cancelled',
@@ -40,7 +40,7 @@ export function createContractorCancelledClientEmail(booking: Booking, client: C
 /** To the sitter: the pet owner cancelled a gig the sitter had accepted. */
 export function createGigCancelledContractorEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
   return buildEmail({
-    subject: `Cancelled: ${client.name} on ${shortDates(booking)}`,
+    subject: `Gig Cancelled - ${client.name} (${shortDates(booking)})`,
     preview: "You don't need to go. Your rating isn't affected.",
     tone: 'pink',
     icon: 'cancelled',
