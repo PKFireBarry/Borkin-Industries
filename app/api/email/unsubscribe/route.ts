@@ -4,7 +4,7 @@ import { db } from '@/firebase'
 import { isUnsubscribeLink } from '@/lib/auth/unsubscribe'
 import { ensureServerSession } from '@/lib/firebase/server-session'
 
-/** Turns news and offers off. Used by the page behind the link and by the inbox's own unsubscribe button. */
+/** Turns special offers off. Used by the page behind the link and by the inbox's own unsubscribe button. */
 export async function POST(request: NextRequest) {
   const clientId = request.nextUrl.searchParams.get('u')
   if (!isUnsubscribeLink(clientId, request.nextUrl.searchParams.get('t'))) {

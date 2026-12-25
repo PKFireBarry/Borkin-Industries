@@ -1,0 +1,1 @@
+globalThis.M=[];globalThis.FAIL=new Set();export default {createTransport:()=>({sendMail:async m=>{if(globalThis.FAIL.has(m.to))throw Error('limit');globalThis.M.push(m);return{messageId:'x'}}})}

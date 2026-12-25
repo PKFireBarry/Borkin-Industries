@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { isUnsubscribeLink } from '@/lib/auth/unsubscribe'
 import { UnsubscribeButton } from './unsubscribe-button'
 
-export const metadata: Metadata = { title: 'Stop news and offers | Borkin Industries', robots: { index: false } }
+export const metadata: Metadata = { title: 'Stop special offers | Borkin Industries', robots: { index: false } }
 
 // A button, not an instant change: mail scanners open every link in an email.
 export default async function UnsubscribePage({ searchParams }: { searchParams: Promise<{ u?: string; t?: string }> }) {

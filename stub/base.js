@@ -1,0 +1,1 @@
+export const db={},app={},storage={};export const inBrowser=()=>false,currentUid=()=>null,api=()=>{throw 1};export const getApps=()=>[],getAuth=()=>({}),getRandomQuestions=()=>[]
