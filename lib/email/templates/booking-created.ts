@@ -3,7 +3,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, contactRows, ownerPrice, paths, sitterPrice, visitBlock } from '../utils'
+import { REASON, contactRows, ownerPrice, paths, sitterPrice, stayExtras, visitBlock } from '../utils'
 
 /** To the pet owner: their request is with the sitter. */
 export function createBookingRequestClientEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
@@ -55,6 +55,7 @@ export function createNewGigRequestContractorEmail(booking: Booking, client: Cli
     ],
     action: { label: 'Accept or decline', path: paths.gig(booking.id) },
     link: { label: `Message ${owner}`, path: paths.chat(booking.id) },
+    after: stayExtras(booking, services),
     reason: REASON.sitter,
   })
 }

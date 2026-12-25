@@ -12,6 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { PhotoUpload } from '@/components/PhotoUpload'
 import { accountPicture } from '@/lib/avatars'
+import { Checkbox } from '@/components/ui/checkbox'
 import { FormField } from '../components/form-field'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import {
@@ -44,6 +45,7 @@ interface ProfileFormState {
   phone: string
   email: string
   bio: string
+  newsEmails: boolean
   avatar: string
   emergencyContact: {
     name: string
@@ -74,6 +76,7 @@ function buildForm(initialProfile: Client | null, fallbackAvatar?: string): Prof
     phone: initialProfile?.phone || '',
     email: initialProfile?.email || '',
     bio: initialProfile?.bio || '',
+    newsEmails: initialProfile?.newsEmails === true,
     avatar: initialProfile?.avatar || fallbackAvatar || '',
     emergencyContact: {
       name: initialProfile?.emergencyContact?.name || '',
@@ -364,6 +367,15 @@ export function ProfileForm({ initialProfile, isEditing, onEditingChange }: Prof
               className="rounded-2xl border-slate-200 bg-white resize-none"
             />
           </FormField>
+
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-slate-700">
+            <Checkbox
+              checked={form.newsEmails}
+              onCheckedChange={(on) => setForm((current) => ({ ...current, newsEmails: on === true }))}
+              className="mt-0.5 h-5 w-5"
+            />
+            <span>Email me news and offers from Borkin Industries. Every one has a link to stop them.</span>
+          </label>
           </div>
         </div>
       )

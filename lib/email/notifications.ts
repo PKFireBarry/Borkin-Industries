@@ -5,6 +5,9 @@ import { BUSINESS, type Email } from './layout'
 import {
   createAdminPriceUpdatedClientEmail,
   createAdminPriceUpdatedContractorEmail,
+  createApplicationApprovedEmail,
+  createApplicationDeclinedEmail,
+  createApplicationReceivedEmail,
   createBookingApprovedClientEmail,
   createBookingCompletedClientEmail,
   createBookingDeclinedClientEmail,
@@ -14,12 +17,18 @@ import {
   createContactReplyEmail,
   createContractorCancelledClientEmail,
   createGigCancelledContractorEmail,
+  createNewApplicationTeamEmail,
   createNewGigRequestContractorEmail,
   createNewMessageEmail,
+  createOwnCancellationClientEmail,
   createPaymentFailureEmail,
   createPaymentReleasedContractorEmail,
+  createRequestWithdrawnContractorEmail,
   createServicesUpdatedClientEmail,
   createServicesUpdatedContractorEmail,
+  createVisitReminderClientEmail,
+  createVisitReminderContractorEmail,
+  type Applicant,
   type ContactMessage,
 } from './templates'
 import type { Booking } from '@/types/booking'
@@ -37,11 +46,15 @@ const createTransporter = () =>
   })
 
 /** Sends one email. Throws when it does not go out. */
-export async function deliver(to: string, email: Email, options: { replyTo?: string } = {}) {
+export async function deliver(to: string, email: Email, options: { replyTo?: string; unsubscribeUrl?: string } = {}) {
   return createTransporter().sendMail({
     from: `"${BUSINESS.name}" <${process.env.SMTP_FROM}>`,
     to,
     ...(options.replyTo && { replyTo: options.replyTo }),
+    // Lets the inbox show its own unsubscribe button.
+    ...(options.unsubscribeUrl && {
+      headers: { 'List-Unsubscribe': `<${options.unsubscribeUrl}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    }),
     subject: email.subject,
     html: email.html,
     text: email.text,
@@ -82,9 +95,36 @@ export async function sendBookingCancelledNotification(booking: Booking, client:
   await tryDeliver('cancelled by sitter', client.email, () => createContractorCancelledClientEmail(booking, client, contractor, services))
 }
 
-/** The owner cancelled, so the sitter is told. */
-export async function sendClientCancelledBookingNotification(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
-  await tryDeliver('cancelled by owner', contractor.email, () => createGigCancelledContractorEmail(booking, client, contractor, services))
+/** The owner cancelled. Both are told: the sitter by whether they had accepted it yet. */
+export async function sendOwnerCancelledNotifications(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
+  const toSitter = booking.status === 'pending' ? createRequestWithdrawnContractorEmail : createGigCancelledContractorEmail
+  await Promise.all([
+    tryDeliver('cancelled by owner, sitter', contractor.email, () => toSitter(booking, client, contractor, services)),
+    tryDeliver('cancelled by owner, owner', client.email, () => createOwnCancellationClientEmail(booking, client, contractor, services)),
+  ])
+}
+
+/** True when at least one of the two went out. */
+export async function sendVisitReminders(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[], daysAway: number) {
+  const sent = await Promise.all([
+    tryDeliver('visit reminder, owner', client.email, () => createVisitReminderClientEmail(booking, client, contractor, services, daysAway)),
+    tryDeliver('visit reminder, sitter', contractor.email, () => createVisitReminderContractorEmail(booking, client, contractor, services, daysAway)),
+  ])
+  return sent.some(Boolean)
+}
+
+const teamInbox = () => process.env.SMTP_FROM || BUSINESS.email
+
+export async function sendApplicationReceivedNotifications(applicant: Applicant) {
+  await Promise.all([
+    tryDeliver('application received', applicant.email, () => createApplicationReceivedEmail(applicant)),
+    tryDeliver('new application, team', teamInbox(), () => createNewApplicationTeamEmail(applicant)),
+  ])
+}
+
+export async function sendApplicationDecision(applicant: Applicant, approved: boolean) {
+  await tryDeliver('application decision', applicant.email, () =>
+    approved ? createApplicationApprovedEmail(applicant) : createApplicationDeclinedEmail(applicant))
 }
 
 export async function sendBookingCompletedReceipt(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
@@ -158,7 +198,7 @@ export async function sendServicesUpdatedNotification(
 export async function sendContactEmail(message: ContactMessage) {
   const [company, customer] = await Promise.all([
     // Pressing Reply in the inbox answers the person, not ourselves.
-    deliver(process.env.SMTP_FROM || BUSINESS.email, createContactCompanyEmail(message), { replyTo: message.email }),
+    deliver(teamInbox(), createContactCompanyEmail(message), { replyTo: message.email }),
     deliver(message.email, createContactReplyEmail(message)),
   ])
   return { success: true, companyMessageId: company.messageId, customerMessageId: customer.messageId }

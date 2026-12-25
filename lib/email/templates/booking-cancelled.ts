@@ -56,3 +56,41 @@ export function createGigCancelledContractorEmail(booking: Booking, client: Clie
     reason: REASON.sitter,
   })
 }
+
+/** To the sitter: the owner took back a request the sitter had not answered yet. */
+export function createRequestWithdrawnContractorEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
+  return buildEmail({
+    subject: `Gig Request Withdrawn - ${client.name} (${shortDates(booking)})`,
+    preview: "There's nothing you need to do.",
+    tone: 'pink',
+    icon: 'cancelled',
+    heading: 'This request was withdrawn',
+    greeting: `Hi ${firstName(contractor.name)},`,
+    intro: [`${client.name} took back a request you hadn't answered yet, so there's nothing you need to do.`],
+    card: [
+      visitBlock(booking),
+      { kind: 'rows', rows: [{ label: 'From', value: client.name }, { label: 'For', value: serviceNames(booking, services) }] },
+    ],
+    action: { label: 'See my gigs', path: paths.gigs },
+    reason: REASON.sitter,
+  })
+}
+
+/** To the pet owner: they cancelled it themselves. */
+export function createOwnCancellationClientEmail(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]): Email {
+  return buildEmail({
+    subject: `Booking Cancelled - You cancelled with ${contractor.name} (${shortDates(booking)})`,
+    preview: "Your card wasn't charged.",
+    tone: 'pink',
+    icon: 'cancelled',
+    heading: 'Your booking is cancelled',
+    greeting: `Hi ${firstName(client.name)},`,
+    intro: [`You cancelled your booking with ${contractor.name}, and we've let them know. Your card wasn't charged.`],
+    card: [
+      visitBlock(booking),
+      { kind: 'rows', rows: [{ label: 'With', value: contractor.name }, { label: 'For', value: serviceNames(booking, services) }] },
+    ],
+    action: { label: 'Book another time', path: paths.sitter(contractor.id) },
+    reason: REASON.owner,
+  })
+}

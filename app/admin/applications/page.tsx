@@ -3,6 +3,7 @@ import { isAdmin } from '@/lib/auth/role-helpers'
 import { redirect } from 'next/navigation'
 import {
   getAllContractorApplications,
+  getContractorApplicationStatus,
   updateContractorApplicationStatus,
   updateContractorProfile,
   updateContractorApplicationScreeningScore,
@@ -11,6 +12,8 @@ import {
 } from '@/lib/firebase/contractors'
 import AdminApplicationsClient, { type Application } from './AdminApplicationsClient'
 import { ensureServerSession } from '@/lib/firebase/server-session'
+import { sendApplicationDecision } from '@/lib/email/notifications'
+import { applicantFrom } from '@/lib/notifications/applicant'
 
 // Helper function to serialize Firestore timestamps
 function serializeTimestamps(obj: any): any {
@@ -39,6 +42,7 @@ async function approveContractor(id: string) {
   await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
+  const before = await getContractorApplicationStatus(id)
   await updateContractorApplicationStatus(id, 'approved')
   
   const applicationsData = await getAllContractorApplications()
@@ -73,6 +77,7 @@ async function approveContractor(id: string) {
       }
     })
   }
+  if (application && before !== 'approved' && !application.isTestData) await sendApplicationDecision(applicantFrom(application), true)
 }
 
 async function rejectContractor(id: string) {
@@ -80,6 +85,7 @@ async function rejectContractor(id: string) {
   await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
+  const before = await getContractorApplicationStatus(id)
   await updateContractorApplicationStatus(id, 'rejected')
   
   const applicationsData = await getAllContractorApplications()
@@ -114,6 +120,7 @@ async function rejectContractor(id: string) {
       }
     })
   }
+  if (application && before !== 'rejected' && !application.isTestData) await sendApplicationDecision(applicantFrom(application), false)
 }
 
 async function reinstateContractor(id: string) {
