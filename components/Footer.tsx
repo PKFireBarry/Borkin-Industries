@@ -17,6 +17,7 @@ export default function Footer() {
   const legalMeta = [
     "BORKIN' INDUSTRIES LLC",
     'Doc No. L25000328390',
+    'Insured by Pet Care Insurance',
   ]
 
   return (

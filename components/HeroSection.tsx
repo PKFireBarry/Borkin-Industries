@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRight, Bird, Cat, Dog, Fish, PawPrint, Rabbit, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Bird, Cat, Dog, Fish, PawPrint, Rabbit, ShieldCheck, type LucideIcon } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { SignUpButton, SignedIn, SignedOut } from '@clerk/nextjs'
@@ -102,6 +102,11 @@ export default function HeroSection() {
             </a>
           </Button>
         </div>
+
+        <p className="mt-5 inline-flex items-center gap-2 text-base font-semibold text-[var(--felt-ink)]">
+          <ShieldCheck aria-hidden="true" className="h-5 w-5 shrink-0 text-[#1d6d41]" />
+          Insured by Pet Care Insurance
+        </p>
       </div>
 
       {/* The landscape: felt hills and yarn flowers, no pet photos on the first screen. */}
