@@ -3,7 +3,7 @@ import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
-import { REASON, contactRows, ownerPrice, paths, serviceNames, shortDates, sitterPrice, visitBlock } from '../utils'
+import { REASON, contactRows, ownerPrice, paths, serviceNames, shortDates, sitterPrice, stayExtras, visitBlock } from '../utils'
 
 const headline = (daysAway: number, what: string) =>
   daysAway <= 1 ? `Your ${what} is tomorrow` : daysAway === 7 ? `Your ${what} is a week away` : `Your ${what} is in ${daysAway} days`
@@ -66,7 +66,7 @@ export function createVisitReminderContractorEmail(booking: Booking, client: Cli
     ],
     action: { label: 'See my gig', path: paths.gig(booking.id) },
     link: { label: `Message ${owner}`, path: paths.chat(booking.id) },
-    after: [{ kind: 'note', title: 'After the visit', text: `Mark it complete in the app. ${owner} then confirms it and you get paid.` }],
+    after: [...stayExtras(booking, services), { kind: 'note', title: 'After the visit', text: `Mark it complete in the app. ${owner} then confirms it and you get paid.` }],
     reason: REASON.sitter,
   })
 }

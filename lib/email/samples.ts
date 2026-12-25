@@ -16,18 +16,19 @@ const services = [
   { id: 'drop_in', name: 'Drop In' },
   { id: 'dog_walk', name: 'Dog Walks' },
   { id: 'overnight', name: 'Overnight Stays' },
+  { id: 'bath', name: 'Bath' },
 ] as PlatformService[]
 
 const common = {
   clientId: client.id, contractorId: sitter.id, petIds: [] as string[], status: 'pending' as const, paymentStatus: 'pending' as const, paymentIntentId: '',
   contractorName: sitter.name, contractorPhone: '555-0102', createdAt: '', updatedAt: '',
 }
-// Two nights at $65 and a $20 drop-in, less 10%.
+// Two nights at $65 and a $20 bath, less 10%.
 const stay: Booking = {
   ...common, id: 'sample_stay',
   services: [
     { serviceId: 'overnight', paymentType: 'daily', unit: 'night', price: 6500 },
-    { serviceId: 'drop_in', paymentType: 'one_time', price: 2000 },
+    { serviceId: 'bath', paymentType: 'one_time', price: 2000 },
   ],
   startDate: '2027-01-15', endDate: '2027-01-17', time: { startTime: '18:00', endTime: '08:00' }, numberOfDays: 3,
   baseServiceAmount: 135, platformFee: 6.75, stripeFee: 4.22, paymentAmount: 145.97, couponCode: 'DEMO10', couponDiscount: 15,

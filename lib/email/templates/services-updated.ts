@@ -4,7 +4,7 @@ import type { Contractor } from '@/types/contractor'
 import type { PlatformService } from '@/types/service'
 import { buildEmail, firstName, type Email } from '../layout'
 import type { Block } from '../layout'
-import { REASON, contactRows, ownerPrice, paths, serviceName, shortDates, sitterPrice, visitBlock, visitLines } from '../utils'
+import { REASON, contactRows, ownerPrice, paths, serviceName, shortDates, sitterPrice, stayExtras, visitBlock, visitLines } from '../utils'
 
 type BookedServices = NonNullable<Booking['services']>
 type PreviousDates = { startDate: string; endDate: string; endTime?: string }
@@ -53,6 +53,7 @@ export function createServicesUpdatedContractorEmail(
     ],
     action: { label: 'Accept or decline', path: paths.gig(booking.id) },
     link: { label: `Message ${owner}`, path: paths.chat(booking.id) },
+    after: stayExtras(booking, services),
     reason: REASON.sitter,
   })
 }

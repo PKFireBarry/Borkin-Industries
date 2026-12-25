@@ -2,6 +2,7 @@
 // owner, and what the sitter earns. Worked out here once, the way the app does it.
 import { BUSINESS_TIME_ZONE, bookingDays, calendarDay, rateText, serviceTotal, serviceUnits } from '@/lib/booking/pricing'
 import { newYorkTime } from '@/lib/booking/calendar'
+import { stayExtrasNote } from '@/lib/booking/stay-extras'
 import { sitterEarnings } from '@/lib/booking/earnings'
 import type { Booking } from '@/types/booking'
 import type { PlatformService } from '@/types/service'
@@ -72,6 +73,12 @@ export const serviceName = (s: { serviceId: string; name?: string }, services: P
 
 export const serviceNames = (booking: Booking, services: PlatformService[]) =>
   (booking.services || []).map((s) => serviceName(s, services)).join(', ') || 'Pet care visit'
+
+/** For the sitter: a bath or nail trim booked with an overnight stay has no time of its own. */
+export function stayExtras(booking: Booking, services: PlatformService[]): Block[] {
+  const text = stayExtrasNote((booking.services || []).map((s) => ({ name: serviceName(s, services) })))
+  return text ? [{ kind: 'note', title: 'During the stay', text }] : []
+}
 
 /** Every service with its rate and how many days or nights it is charged for. */
 export function serviceLines(booked: BookedService[] | undefined, booking: Booking, services: PlatformService[]): PriceLine[] {
