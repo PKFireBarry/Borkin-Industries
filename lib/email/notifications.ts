@@ -1,170 +1,100 @@
+// Sends the emails. Every one leaves through deliver(), so the sender name, the
+// address and the plain text version are the same everywhere.
 import nodemailer from 'nodemailer'
+import { BUSINESS, type Email } from './layout'
 import {
-  createBookingRequestClientEmail,
-  createNewGigRequestContractorEmail,
-  createBookingApprovedClientEmail,
-  createBookingDeclinedClientEmail,
-  createClientCancelledBookingEmail,
-  createGigCancelledContractorEmail,
-  createBookingCompletedClientEmail,
-  createPaymentFailureEmail,
-  createNewMessageEmail,
-  createServicesUpdatedContractorEmail,
-  createServicesUpdatedClientEmail,
   createAdminPriceUpdatedClientEmail,
   createAdminPriceUpdatedContractorEmail,
+  createBookingApprovedClientEmail,
+  createBookingCompletedClientEmail,
+  createBookingDeclinedClientEmail,
+  createBookingRequestClientEmail,
   createCompletionReminderEmail,
-  createPaymentReleasedContractorEmail
+  createContactCompanyEmail,
+  createContactReplyEmail,
+  createContractorCancelledClientEmail,
+  createGigCancelledContractorEmail,
+  createNewGigRequestContractorEmail,
+  createNewMessageEmail,
+  createPaymentFailureEmail,
+  createPaymentReleasedContractorEmail,
+  createServicesUpdatedClientEmail,
+  createServicesUpdatedContractorEmail,
+  type ContactMessage,
 } from './templates'
 import type { Booking } from '@/types/booking'
 import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
+import type { Message } from '@/types/messaging'
 import type { PlatformService } from '@/types/service'
 
-// Create transporter (reusable)
-const createTransporter = () => {
-  return nodemailer.createTransport({
+type BookedServices = NonNullable<Booking['services']>
+
+const createTransporter = () =>
+  nodemailer.createTransport({
     service: 'gmail',
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  })
+
+/** Sends one email. Throws when it does not go out. */
+export async function deliver(to: string, email: Email, options: { replyTo?: string } = {}) {
+  return createTransporter().sendMail({
+    from: `"${BUSINESS.name}" <${process.env.SMTP_FROM}>`,
+    to,
+    ...(options.replyTo && { replyTo: options.replyTo }),
+    subject: email.subject,
+    html: email.html,
+    text: email.text,
   })
 }
 
-// Send booking created notifications (existing)
-export async function sendBookingCreatedNotifications(
-  booking: Booking,
-  client: Client,
-  contractor: Contractor,
-  services: PlatformService[]
-): Promise<void> {
-  const transporter = createTransporter()
-
+/** Sends without letting a mail problem break what the person was doing. True when it went out. */
+async function tryDeliver(what: string, to: string | undefined, write: () => Email): Promise<boolean> {
+  if (!to) return false
   try {
-    // Client confirmation email
-    const clientEmail = createBookingRequestClientEmail(booking, client, contractor, services)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: clientEmail.subject,
-      html: clientEmail.html,
-      text: clientEmail.text,
-    })
-
-    // Contractor notification email
-    const contractorEmail = createNewGigRequestContractorEmail(booking, client, contractor, services)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: contractor.email,
-      subject: contractorEmail.subject,
-      html: contractorEmail.html,
-      text: contractorEmail.text,
-    })
-
-    console.log('Booking created notifications sent successfully')
+    await deliver(to, write())
+    return true
   } catch (error) {
-    console.error('Error sending booking created notifications:', error)
-    // Don't throw - we don't want email failures to break the booking process
+    console.error(`Email not sent (${what}):`, error)
+    return false
   }
 }
 
-// Send booking approved notification
-export async function sendBookingApprovedNotification(
-  booking: Booking,
-  client: Client,
-  contractor: Contractor,
-  services: PlatformService[]
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createBookingApprovedClientEmail(booking, client, contractor, services)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('Booking approved notification sent successfully')
-  } catch (error) {
-    console.error('Error sending booking approved notification:', error)
-  }
+export async function sendBookingCreatedNotifications(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
+  await Promise.all([
+    tryDeliver('booking request, owner', client.email, () => createBookingRequestClientEmail(booking, client, contractor, services)),
+    tryDeliver('booking request, sitter', contractor.email, () => createNewGigRequestContractorEmail(booking, client, contractor, services)),
+  ])
 }
 
-// Send booking declined notification
-export async function sendBookingDeclinedNotification(
-  booking: Booking,
-  client: Client,
-  contractor: Contractor,
-  services: PlatformService[]
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createBookingDeclinedClientEmail(booking, client, contractor, services)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('Booking declined notification sent successfully')
-  } catch (error) {
-    console.error('Error sending booking declined notification:', error)
-  }
+export async function sendBookingApprovedNotification(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
+  await tryDeliver('booking approved', client.email, () => createBookingApprovedClientEmail(booking, client, contractor, services))
 }
 
-// Send booking completed receipt
-export async function sendBookingCompletedReceipt(
-  booking: Booking,
-  client: Client,
-  contractor: Contractor,
-  services: PlatformService[]
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createBookingCompletedClientEmail(booking, client, contractor, services)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('Booking completed receipt sent successfully')
-  } catch (error) {
-    console.error('Error sending booking completed receipt:', error)
-  }
+export async function sendBookingDeclinedNotification(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
+  await tryDeliver('booking declined', client.email, () => createBookingDeclinedClientEmail(booking, client, contractor, services))
 }
 
-// Tell the sitter their money is on its way
-export async function sendPaymentReleasedNotification(
-  booking: Booking,
-  client: Client | null,
-  contractor: Contractor,
-  services: PlatformService[]
-): Promise<void> {
-  try {
-    const email = createPaymentReleasedContractorEmail(booking, client, contractor, services)
-    await createTransporter().sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: contractor.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-  } catch (error) {
-    console.error('Error sending payment released notification:', error)
-  }
+/** The sitter cancelled, so the owner is told. */
+export async function sendBookingCancelledNotification(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
+  await tryDeliver('cancelled by sitter', client.email, () => createContractorCancelledClientEmail(booking, client, contractor, services))
 }
 
+/** The owner cancelled, so the sitter is told. */
+export async function sendClientCancelledBookingNotification(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
+  await tryDeliver('cancelled by owner', contractor.email, () => createGigCancelledContractorEmail(booking, client, contractor, services))
+}
+
+export async function sendBookingCompletedReceipt(booking: Booking, client: Client, contractor: Contractor, services: PlatformService[]) {
+  await tryDeliver('receipt', client.email, () => createBookingCompletedClientEmail(booking, client, contractor, services))
+}
+
+/** Tells the sitter their money is on its way. */
+export async function sendPaymentReleasedNotification(booking: Booking, client: Client | null, contractor: Contractor, services: PlatformService[]) {
+  await tryDeliver('payment released', contractor.email, () => createPaymentReleasedContractorEmail(booking, client, contractor, services))
+}
+
+/** Throws on failure: the automatic release waits for a delivered reminder, so a failed one must not count. */
 export async function sendCompletionReminderEmail(
   booking: Booking,
   client: Client,
@@ -172,224 +102,62 @@ export async function sendCompletionReminderEmail(
   services: PlatformService[],
   completionUrl: string,
   reminderNumber: number
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createCompletionReminderEmail(booking, client, contractor, services, completionUrl, reminderNumber)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('Completion reminder email sent successfully')
-  } catch (error) {
-    console.error('Error sending completion reminder email:', error)
-    // The release waits for a delivered reminder, so a failed one must not count.
-    throw error
-  }
+) {
+  await deliver(client.email, createCompletionReminderEmail(booking, client, contractor, services, completionUrl, reminderNumber))
 }
 
-// Send payment failure notification
 export async function sendPaymentFailureNotification(
   booking: Booking,
   client: Client,
   contractor: Contractor,
   services: PlatformService[],
   failureReason?: string
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createPaymentFailureEmail(booking, client, contractor, services, failureReason)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('Payment failure notification sent successfully')
-  } catch (error) {
-    console.error('Error sending payment failure notification:', error)
-  }
+) {
+  await tryDeliver('payment failure', client.email, () => createPaymentFailureEmail(booking, client, contractor, services, failureReason))
 }
 
-// Send new message notification
-export async function sendNewMessageNotification(
-  message: {
-    id: string;
-    chatId: string;
-    senderId: string;
-    receiverId: string;
-    text: string;
-    timestamp: number;
-    readBy: { [userId: string]: boolean };
-  },
-  recipientName: string,
-  senderName: string,
-  recipientEmail: string,
-  isContractor: boolean = false
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createNewMessageEmail(message, recipientName, senderName, isContractor)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: recipientEmail,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('New message notification sent successfully')
-  } catch (error) {
-    console.error('Error sending new message notification:', error)
-  }
+export async function sendNewMessageNotification(message: Message, recipientName: string, senderName: string, recipientEmail: string) {
+  await tryDeliver('new message', recipientEmail, () => createNewMessageEmail(message, recipientName, senderName))
 }
 
-// Send booking cancelled notification (contractor cancels, client gets notified)
-export async function sendBookingCancelledNotification(
-  booking: Booking,
-  client: Client,
-  contractor: Contractor,
-  services: PlatformService[]
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createClientCancelledBookingEmail(booking, client, contractor, services)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('Booking cancellation notification sent successfully')
-  } catch (error) {
-    console.error('Error sending booking cancellation notification:', error)
-  }
-}
-
-// Send client cancelled booking notification (client cancels, contractor gets notified)
-export async function sendClientCancelledBookingNotification(
-  booking: Booking,
-  client: Client,
-  contractor: Contractor,
-  services: PlatformService[]
-): Promise<void> {
-  const transporter = createTransporter()
-
-  try {
-    const email = createGigCancelledContractorEmail(booking, client, contractor, services)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: contractor.email,
-      subject: email.subject,
-      html: email.html,
-      text: email.text,
-    })
-
-    console.log('Client cancelled booking notification sent successfully to contractor')
-  } catch (error) {
-    console.error('Error sending client cancelled booking notification:', error)
-  }
-}
-
-// Send admin price updated notifications (to both client and contractor)
+/** False when either the owner's or the sitter's email did not go out. */
 export async function sendAdminPriceUpdatedNotifications(
   booking: Booking,
   client: Client,
   contractor: Contractor,
   services: PlatformService[],
-  previousServices: {
-    serviceId: string
-    paymentType: 'one_time' | 'daily'
-    price: number
-    name?: string
-  }[]
+  previousServices: BookedServices
 ): Promise<boolean> {
-  const transporter = createTransporter()
-
-  try {
-    const clientEmail = createAdminPriceUpdatedClientEmail(booking, client, contractor, services, previousServices)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: client.email,
-      subject: clientEmail.subject,
-      html: clientEmail.html,
-      text: clientEmail.text,
-    })
-
-    const contractorEmail = createAdminPriceUpdatedContractorEmail(booking, client, contractor, services, previousServices)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: contractor.email,
-      subject: contractorEmail.subject,
-      html: contractorEmail.html,
-      text: contractorEmail.text,
-    })
-
-    console.log('Admin price updated notifications sent successfully')
-    return true
-  } catch (error) {
-    console.error('Error sending admin price updated notifications:', error)
-    return false
-  }
+  const sent = await Promise.all([
+    tryDeliver('new price, owner', client.email, () => createAdminPriceUpdatedClientEmail(booking, client, contractor, services, previousServices)),
+    tryDeliver('new price, sitter', contractor.email, () => createAdminPriceUpdatedContractorEmail(booking, client, contractor, services, previousServices)),
+  ])
+  return sent.every(Boolean)
 }
 
-// Send services updated notification
 export async function sendServicesUpdatedNotification(
   booking: Booking,
   client: Client,
   contractor: Contractor,
   services: PlatformService[],
-  previousServices?: {
-    serviceId: string
-    paymentType: 'one_time' | 'daily'
-    price: number
-    name?: string
-  }[],
-  previousBookingData?: {
-    startDate: string
-    endDate: string
-    endTime?: string
-  },
-  statusReverted?: boolean,
-  previousStatus?: string
-): Promise<void> {
-  const transporter = createTransporter()
+  previousServices?: BookedServices,
+  previousDates?: { startDate: string; endDate: string; endTime?: string },
+  statusReverted?: boolean
+) {
+  await Promise.all([
+    tryDeliver('booking changed, sitter', contractor.email, () =>
+      createServicesUpdatedContractorEmail(booking, client, contractor, services, previousServices, previousDates, statusReverted)),
+    tryDeliver('booking changed, owner', client.email, () =>
+      createServicesUpdatedClientEmail(booking, client, contractor, services, previousServices, previousDates, statusReverted)),
+  ])
+}
 
-  try {
-    const contractorEmail = createServicesUpdatedContractorEmail(booking, client, contractor, services, previousServices, previousBookingData, statusReverted, previousStatus)
-    await transporter.sendMail({
-      from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-      to: contractor.email,
-      subject: contractorEmail.subject,
-      html: contractorEmail.html,
-      text: contractorEmail.text,
-    })
-
-    if (client.email) {
-      const clientEmail = createServicesUpdatedClientEmail(booking, client, contractor, services, previousBookingData, statusReverted)
-      await transporter.sendMail({
-        from: `"${process.env.SMTP_FROM_NAME}" <${process.env.SMTP_FROM}>`,
-        to: client.email,
-        subject: clientEmail.subject,
-        html: clientEmail.html,
-        text: clientEmail.text,
-      })
-    }
-
-    console.log('Services updated notifications sent successfully')
-  } catch (error) {
-    console.error('Error sending services updated notification:', error)
-  }
-} 
+/** The contact form: one email to the team, and a reply to the person who wrote. */
+export async function sendContactEmail(message: ContactMessage) {
+  const [company, customer] = await Promise.all([
+    // Pressing Reply in the inbox answers the person, not ourselves.
+    deliver(process.env.SMTP_FROM || BUSINESS.email, createContactCompanyEmail(message), { replyTo: message.email }),
+    deliver(message.email, createContactReplyEmail(message)),
+  ])
+  return { success: true, companyMessageId: company.messageId, customerMessageId: customer.messageId }
+}

@@ -72,6 +72,11 @@ const config: NextConfig = {
         ],
       },
       {
+        // Mail apps load the email fonts from outside the site.
+        source: "/email/:path*",
+        headers: [{ key: "Access-Control-Allow-Origin", value: "*" }],
+      },
+      {
         source: "/api/:path*",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
       },

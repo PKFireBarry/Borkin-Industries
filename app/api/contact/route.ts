@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { sendContactEmail } from '@/lib/email'
+import { sendContactEmail } from '@/lib/email/notifications'
 
 export async function POST(req: NextRequest) {
   try {

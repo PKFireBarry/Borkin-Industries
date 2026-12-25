@@ -70,13 +70,12 @@ export async function POST(request: NextRequest) {
       readBy: { [senderId]: true },
     }
 
-    // Send notification (function expects message, recipientName, senderName, recipientEmail, isContractor)
+    // Send notification (function expects message, recipientName, senderName, recipientEmail)
     await sendNewMessageNotification(
       messageForEmail,
       (recipient as Client | Contractor).name,
       (sender as Client | Contractor).name,
-      (recipient as Client | Contractor).email,
-      !isRecipientClient
+      (recipient as Client | Contractor).email
     )
 
     return NextResponse.json({ success: true })
