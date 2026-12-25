@@ -1,5 +1,6 @@
 // The demo can't wait for real days to pass, so it moves bookings back in time.
 import { visitStart } from '@/lib/booking/visit-start'
+import { bookingBlocks } from '@/lib/booking/calendar'
 import { BUSINESS_TIME_ZONE } from '@/lib/booking/pricing'
 import { allDocs, putDoc } from './store'
 
@@ -42,9 +43,8 @@ function shiftStamp(value: unknown, by: number) {
 
 /** The sitter's blocked days move with the booking that blocked them. */
 function shiftCalendar(contractor: any, booking: any, days: number) {
-  const first = String(booking.startDate || '').slice(0, 10)
-  const last = String(booking.endDate || '').slice(0, 10)
-  const theirs = (date: string) => date >= first && date <= last
+  const taken = new Set(bookingBlocks(booking).map((block) => block.date))
+  const theirs = (date: string) => taken.has(date)
   const availability = contractor?.availability
   if (!availability || !days) return
   availability.dailyAvailability = (availability.dailyAvailability || []).map((d: any) => (theirs(d.date) ? { ...d, date: shiftDay(d.date, days) } : d))

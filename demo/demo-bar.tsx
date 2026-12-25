@@ -105,7 +105,7 @@ function Mail({ close }: { close: () => void }) {
           </summary>
           <p className="mt-2 whitespace-pre-wrap break-words">{m.text}</p>
           {m.link ? (
-            <a href={m.link} className="mt-2 inline-block rounded-full bg-slate-900 px-3 py-1.5 font-semibold text-white">
+            <a href={`/demo/email-button?to=${encodeURIComponent(m.link)}`} className="mt-2 inline-block rounded-full bg-slate-900 px-3 py-1.5 font-semibold text-white">
               Open the email&apos;s button
             </a>
           ) : null}

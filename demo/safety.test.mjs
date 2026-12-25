@@ -63,7 +63,7 @@ for (const target of Object.values(fakes).flatMap((t) => (typeof t === 'string' 
 
 // Demo-only server routes are invisible to a real build, and email links shown
 // on screen are never signed with a real secret.
-assert.ok(walk(join(root, 'app/api/demo')).every((f) => f.endsWith('route.demo.tsx')), 'demo routes must be .demo.tsx')
+assert.ok([...walk(join(root, 'app/api/demo')), ...walk(join(root, 'app/demo'))].every((f) => f.endsWith('.demo.tsx')), 'demo pages and routes must be .demo.tsx')
 assert.ok(fakes['@/lib/auth/completion-tokens'], 'demo completion links use a demo key')
 assert.ok(!readFileSync(join(root, fakes['@/lib/auth/completion-tokens']), 'utf8').includes('process.env'), 'the demo key is not a real secret')
 checks += 3
