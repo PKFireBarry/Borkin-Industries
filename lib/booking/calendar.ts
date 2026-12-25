@@ -198,3 +198,35 @@ export function withoutBooking(calendar: Calendar | undefined, booking: Dates, o
   const unavailableDates = (calendar?.unavailableDates || []).filter((date) => timed || !allDay.has(date))
   return { unavailableDates, dailyAvailability }
 }
+
+/**
+ * One-time repair: moves blocks that older evening gigs left on the wrong day to
+ * the right one. Only gigs that end today or later are looked at, and the sitter's
+ * own blocks stay. Returns null when the calendar is already right.
+ */
+export function repairedCalendar(calendar: Calendar | undefined, accepted: Dates[], from = today()) {
+  const right = new Set(accepted.flatMap(bookingBlocks).map(key))
+  const present = new Set(calendarBlocks(calendar).map(key))
+  const wrong = accepted.filter((b) => {
+    const [real, old] = [bookingBlocks(b), oldBlocks(b)]
+    const realKeys = new Set(real.map(key))
+    const left = old.filter((block) => present.has(key(block)))
+    return (
+      [...real, ...old].some((block) => block.date >= from) &&
+      old.some((block) => !realKeys.has(key(block))) &&
+      left.length > 0 &&
+      (left.some((block) => !right.has(key(block))) || real.some((block) => !present.has(key(block))))
+    )
+  })
+  let next: Calendar | undefined = calendar
+  for (const b of wrong) next = withoutBooking(next, b, accepted)
+  for (const b of wrong) next = withBooking(next, b)
+
+  const before = calendarBlocks(calendar)
+  const after = calendarBlocks(next)
+  const beforeKeys = new Set(before.map(key))
+  const afterKeys = new Set(after.map(key))
+  const freed = before.filter((b) => !afterKeys.has(key(b))).map(words)
+  const blocked = after.filter((b) => !beforeKeys.has(key(b))).map(words)
+  return freed.length || blocked.length ? { next: next as Required<Calendar>, freed, blocked } : null
+}

@@ -1,5 +1,6 @@
 "use client"
 
+import { accountPicture } from '@/lib/avatars'
 import { localDay } from '@/lib/booking/calendar'
 import { formatClockTime } from '@/lib/utils'
 import { Suspense, useEffect, useState } from 'react'
@@ -272,7 +273,7 @@ function DashboardHomePageContent() {
 
               <div className="flex items-center gap-3 sm:gap-4">
                 <Avatar className="h-12 w-12 border-4 border-white shadow-md sm:h-16 sm:w-16">
-                  <AvatarImage src={profile?.avatar || user?.imageUrl} alt={profile?.name || user?.fullName || 'User'} objectPosition="center" />
+                  <AvatarImage src={profile?.avatar || accountPicture(user)} alt={profile?.name || user?.fullName || 'User'} objectPosition="center" />
                   <AvatarFallback className="bg-primary/10 text-base font-bold text-primary sm:text-xl">
                     {(profile?.name || user?.fullName || 'U')[0].toUpperCase()}
                   </AvatarFallback>

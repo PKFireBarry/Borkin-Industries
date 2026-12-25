@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { PhotoUpload } from '@/components/PhotoUpload'
+import { accountPicture } from '@/lib/avatars'
 import { FormField } from '../components/form-field'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import {
@@ -115,8 +116,8 @@ function FieldDisplay({
 export function ProfileForm({ initialProfile, isEditing, onEditingChange }: ProfileFormProps) {
   const { user } = useUser()
   const formRef = useRef<HTMLFormElement>(null)
-  const [form, setForm] = useState<ProfileFormState>(() => buildForm(initialProfile, user?.imageUrl))
-  const [originalForm, setOriginalForm] = useState<ProfileFormState>(() => buildForm(initialProfile, user?.imageUrl))
+  const [form, setForm] = useState<ProfileFormState>(() => buildForm(initialProfile, accountPicture(user)))
+  const [originalForm, setOriginalForm] = useState<ProfileFormState>(() => buildForm(initialProfile, accountPicture(user)))
   const [editing, setEditing] = useState(isEditing ?? false)
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -125,7 +126,7 @@ export function ProfileForm({ initialProfile, isEditing, onEditingChange }: Prof
   const [activeStep, setActiveStep] = useState(0)
 
   useEffect(() => {
-    const nextForm = buildForm(initialProfile, user?.imageUrl)
+    const nextForm = buildForm(initialProfile, accountPicture(user))
     setForm(nextForm)
     setOriginalForm(nextForm)
   }, [initialProfile, user])

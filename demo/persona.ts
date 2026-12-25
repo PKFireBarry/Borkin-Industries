@@ -37,6 +37,8 @@ export function userFor(persona: Persona) {
     fullName: `${base.firstName} ${base.lastName}`,
     username: base.firstName.toLowerCase(),
     imageUrl: '/logo.png',
+    // "Just signed up" stands for an email sign-up, which has no picture. The others came through Google.
+    hasImage: !(persona.who === 'new' || (persona.who === 'client' && persona.client === 'new') || (persona.who === 'contractor' && persona.contractor === 'new')),
     publicMetadata: (role ? { role } : {}) as { role?: string },
     primaryEmailAddressId: email.id,
     primaryEmailAddress: email,

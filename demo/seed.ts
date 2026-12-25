@@ -66,6 +66,24 @@ export function seed(persona: Persona): Record<string, any> {
   docs['contractors/demo_sitter_2/serviceOfferings/overnight'] = offering('demo_sitter_2', 'overnight', 7000, 'daily')
   docs['demo_stripe/accounts/acct_demo_2'] = account('acct_demo_2', 'demo_sitter_2', true)
 
+  // An evening gig that was accepted before the day fix, so its calendar block
+  // sits a day late. Admin Tools finds and moves it.
+  docs['clients/demo_client_2'] = {
+    id: 'demo_client_2', name: 'Casey Wells', email: 'casey@example.com', phone: '555-0104', address: '9 Sample Street',
+    city: 'Gainesville', state: 'FL', postalCode: '32601', country: 'USA', avatar: '/logo.png', pets: [], paymentMethods: [], bookingHistory: [],
+  }
+  const evening = { startDate: iso(6, 1), endDate: iso(6, 2), time: { startTime: '20:00', endTime: '21:00' } }
+  docs['bookings/demo_evening'] = {
+    id: 'demo_evening', clientId: 'demo_client_2', contractorId: 'demo_sitter_2', contractorName: 'Jordan Lee', contractorPhone: '555-0102',
+    petIds: [], services: [{ serviceId: 'drop_in', paymentType: 'one_time', price: 2200, name: 'Drop In' }], serviceType: 'drop_in',
+    ...evening, numberOfDays: 1, status: 'approved', paymentStatus: 'pending', paymentAmount: 23.98, baseServiceAmount: 22,
+    platformFee: 1.1, stripeFee: 0.88, createdAt: iso(-3), updatedAt: iso(-2),
+  }
+  docs['contractors/demo_sitter_2'].availability = {
+    availableSlots: [], unavailableDates: [],
+    dailyAvailability: [{ date: evening.startDate.slice(0, 10), isFullyUnavailable: false, unavailableSlots: [evening.time] }],
+  }
+
   const stage = persona.contractor
   if (stage !== 'new') {
     const approved = stage !== 'applied'
