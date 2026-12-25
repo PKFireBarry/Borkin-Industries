@@ -208,7 +208,7 @@ export function PhotoUpload({
       >
         {preview ? (
           <div className="space-y-4">
-            <div className="relative">
+            <div className="relative mx-auto w-fit">
               <img 
                 src={preview} 
                 alt="Preview" 
