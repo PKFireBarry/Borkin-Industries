@@ -1,5 +1,6 @@
 "use client"
 
+import { AVATARS, isRealPicture } from '@/lib/avatars'
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,6 +23,8 @@ interface PhotoUploadProps {
   quality?: number // 0-1, default 0.8
   previewSize?: 'sm' | 'md' | 'lg' | 'xl'
   previewClassName?: string
+  /** Offer the ready-made pet avatars while there is no real picture. */
+  avatars?: boolean
 }
 
 export function PhotoUpload({ 
@@ -39,6 +42,7 @@ export function PhotoUpload({
   quality = 0.8,
   previewSize = 'md',
   previewClassName,
+  avatars = false,
 }: PhotoUploadProps) {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(initialUrl || null)
@@ -47,6 +51,18 @@ export function PhotoUpload({
   const [showCropper, setShowCropper] = useState(false)
   const [tempImageUrl, setTempImageUrl] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [avatarsOpen, setShowAvatars] = useState(false)
+  const offerAvatars = avatars && !isRealPicture(preview)
+  const showAvatars = offerAvatars && avatarsOpen
+
+  const handleAvatarPick = (url: string) => {
+    setFile(null)
+    setTempImageUrl(null)
+    setError(null)
+    setPreview(url)
+    setShowAvatars(false)
+    onUpload(url)
+  }
 
   const previewSizeClasses = {
     sm: 'w-16 h-16',
@@ -185,7 +201,8 @@ export function PhotoUpload({
       {label && <label className="block text-sm font-medium mb-1">{label}</label>}
       
       <div
-        className="relative flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-primary focus-within:border-primary transition-colors bg-muted/30"
+        // The avatars take this box's place while they are open, so the form stays the same height.
+        className={`relative ${showAvatars ? 'hidden' : 'flex'} flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 cursor-pointer hover:border-primary focus-within:border-primary transition-colors bg-muted/30`}
         tabIndex={0}
         onClick={() => inputRef.current?.click()}
         onDrop={handleDrop}
@@ -194,7 +211,7 @@ export function PhotoUpload({
       >
         {preview ? (
           <div className="space-y-4">
-            <div className="relative">
+            <div className="relative mx-auto w-fit">
               <img 
                 src={preview} 
                 alt="Preview" 
@@ -267,6 +284,39 @@ export function PhotoUpload({
         />
       </div>
       
+      {offerAvatars && (
+        <div className="space-y-3">
+          {showAvatars && (
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-3">
+              {AVATARS.map((avatar) => (
+                <button
+                  key={avatar.id}
+                  type="button"
+                  aria-label={avatar.name}
+                  aria-pressed={preview === avatar.url}
+                  title={avatar.name}
+                  disabled={disabled || isUploading}
+                  onClick={() => handleAvatarPick(avatar.url)}
+                  className="aspect-square rounded-full ring-primary ring-offset-2 transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50 aria-pressed:ring-2"
+                >
+                  <img src={avatar.url} alt="" className="h-full w-full rounded-full" />
+                </button>
+              ))}
+            </div>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full rounded-full"
+            aria-expanded={showAvatars}
+            disabled={disabled || isUploading}
+            onClick={() => setShowAvatars((open) => !open)}
+          >
+            {showAvatars ? 'Use a photo instead' : preview?.startsWith('/avatars/') ? 'Pick another avatar' : 'No photo? Pick an avatar'}
+          </Button>
+        </div>
+      )}
+
       {error && <div className="text-destructive text-xs mt-1">{error}</div>}
       
       {/* Image Cropper Dialog */}

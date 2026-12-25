@@ -12,13 +12,14 @@ interface ContractorApplyLayoutProps {
 
 export default function ContractorApplyLayout({ children }: ContractorApplyLayoutProps) {
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      <header className="bg-white shadow-sm sticky top-0 z-50">
+    <div className="app-felt">
+    <div className="app-page min-h-screen bg-slate-50 flex flex-col">
+      <header className="app-topbar border-b bg-white shadow-sm sticky top-0 z-50">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Link href="/" className="flex items-center gap-2">
               <PawPrintIcon className="h-7 w-7 text-pink-500" />
-              <span className="font-semibold text-xl text-slate-800">Borkin Industries</span>
+              <span className="app-wordmark">Borkin Industries</span>
             </Link>
             <div className="hidden md:flex items-center ml-6">
               <div className="mx-4 h-6 w-px bg-slate-200"></div>
@@ -39,12 +40,12 @@ export default function ContractorApplyLayout({ children }: ContractorApplyLayou
             <div>&copy; {new Date().getFullYear()} Borkin Industries. All rights reserved.</div>
             <div className="flex items-center gap-4">
               <Link href="/terms" className="transition-colors hover:text-slate-900">Terms</Link>
-              <Link href="/privacy" className="transition-colors hover:text-slate-900">Privacy</Link>
-              <Link href="/help" className="transition-colors hover:text-slate-900">Help</Link>
+              <Link href="/#contact" className="transition-colors hover:text-slate-900">Help</Link>
             </div>
           </div>
         </div>
       </footer>
+    </div>
     </div>
   );
 } 

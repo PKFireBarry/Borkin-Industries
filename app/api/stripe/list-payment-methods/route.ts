@@ -1,14 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { forbidden, getCaller, unauthorized } from '@/lib/auth/api-guard'
+import { ownsAccount, ownsCustomer } from '@/lib/auth/stripe-ownership'
 import Stripe from 'stripe'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(req: NextRequest) {
+  const caller = await getCaller()
+  if (!caller) return unauthorized()
+
   const { customerId, stripeAccountId } = await req.json()
 
   // Client payment methods
   if (customerId) {
     try {
+      if (!caller.isAdmin && !(await ownsCustomer(stripe, caller.userId, customerId))) return forbidden()
+
       const paymentMethods = await stripe.paymentMethods.list({
         customer: customerId,
         type: 'card',
@@ -37,6 +44,8 @@ export async function POST(req: NextRequest) {
   // Contractor payout methods
   if (stripeAccountId) {
     try {
+      if (!caller.isAdmin && !(await ownsAccount(stripe, caller.userId, stripeAccountId))) return forbidden()
+
       const account = await stripe.accounts.retrieve(stripeAccountId, {
         expand: ['external_accounts'],
       })

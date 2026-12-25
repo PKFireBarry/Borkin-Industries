@@ -27,7 +27,7 @@ export function ModalHeader({
   descriptionAlwaysVisible = false,
 }: ModalHeaderProps) {
   return (
-    <div className={cn('shrink-0 border-b border-slate-200/70 bg-white/95 px-4 py-3 sm:px-6 sm:py-5', className)}>
+    <div className={cn('shrink-0 border-b border-slate-200/70 bg-white/95 px-4 py-3 sm:px-6 sm:py-5 lg:py-3', className)}>
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className={cn('text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500', eyebrowClassName)}>{eyebrow}</p>
@@ -38,7 +38,7 @@ export function ModalHeader({
             descriptionAlwaysVisible ? (
               <p className="mt-1 text-sm text-slate-600">{description}</p>
             ) : (
-              <DialogDescription className="mt-1 hidden text-sm text-slate-600 sm:block">{description}</DialogDescription>
+              <DialogDescription data-slot="modal-lede" className="mt-1 hidden text-sm text-slate-600 sm:block">{description}</DialogDescription>
             )
           ) : null}
         </div>

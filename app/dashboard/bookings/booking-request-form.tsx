@@ -1,5 +1,6 @@
 'use client'
 
+import { AutoReleaseNote } from '@/components/auto-release-note'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,7 +18,7 @@ import { getClientProfile } from '@/lib/firebase/client'
 import { addBooking, getGigsForContractor } from '@/lib/firebase/bookings' // This now expects startDate, endDate, serviceId
 import { getAllContractors, getContractorServiceOfferings, getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
-import type { Contractor } from '@/types/contractor'
+import type { Contractor, TimeSlot } from '@/types/contractor'
 import type { Booking } from '@/types/booking'
 import type { ContractorServiceOffering, PlatformService } from '@/types/service'
 import type { Pet } from '@/types/client'
@@ -35,6 +36,9 @@ import { cn } from '@/lib/utils'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { SectionHeader } from '../components/section-header'
+import { allNightly, billedUnits, bookingDays, isOvernightName, rateSuffix, serviceTotal, serviceUnits, withUnit } from '@/lib/booking/pricing'
+import { bookingBlocks, calendarBlocks, newYorkTime, overlapping, overnightTimes, today } from '@/lib/booking/calendar'
+import { stayExtrasNote, withOwnTime } from '@/lib/booking/stay-extras'
 
 
 // REMOVED Unused constant
@@ -44,19 +48,6 @@ import { SectionHeader } from '../components/section-header'
 //   'Medication Administration',
 //   'Overnight Stay',
 // ]
-
-// Helper function (can be moved to utils if used elsewhere client-side)
-function calculateDays(startDateISO: string, endDateISO: string): number {
-  if (!startDateISO || !endDateISO) return 0;
-  const start = new Date(startDateISO);
-  const end = new Date(endDateISO);
-  start.setUTCHours(0, 0, 0, 0);
-  end.setUTCHours(0, 0, 0, 0);
-  if (end < start) return 0; // Or throw error, or handle negative days
-  const diffTime = Math.abs(end.getTime() - start.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-  return diffDays > 0 ? diffDays : 0;
-}
 
 // ---- Time formatting helpers for 12-hour UI with AM/PM ----
 type AmPm = 'AM' | 'PM'
@@ -228,10 +219,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
 
   // Check if overnight stay is selected
   const hasOvernightStay = useMemo(() => {
-    return selectedServices.some(service =>
-      service.name.toLowerCase().includes('overnight') ||
-      service.name.toLowerCase().includes('stay')
-    );
+    return selectedServices.some(service => isOvernightName(service.name));
   }, [selectedServices]);
 
   const [numberOfDays, setNumberOfDays] = useState<number>(0);
@@ -369,7 +357,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
             // For fixed_price coupons, result.finalPrice is the per-day price in cents
             const fixedPricePerDayInCents = result.finalPrice;
             const fixedPricePerDayInDollars = fixedPricePerDayInCents / 100;
-            const totalFixedPrice = fixedPricePerDayInDollars * numberOfDays;
+            const totalFixedPrice = fixedPricePerDayInDollars * billedUnits(selectedServices.map(withUnit), numberOfDays);
             setCalculatedTotalPrice(totalFixedPrice);
           } else if (result.coupon.type === 'percentage') {
             // For percentage coupons, result.finalPrice is the total discounted amount in cents
@@ -395,22 +383,13 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
 
   // Update useEffect to calculate hours duration and handle coupon recalculation
   useEffect(() => {
-    const days = calculateDays(dateRange.startDate || '', dateRange.endDate || '');
+    const days = bookingDays(dateRange.startDate || '', dateRange.endDate || '');
     setNumberOfDays(days);
     setHoursPerDay(calculateHours(startTime, endTime));
 
     // Only calculate if we have days and services
     if (days > 0 && selectedServices.length > 0) {
-      let total = 0;
-
-      // Calculate for each service based on its payment type
-      selectedServices.forEach(service => {
-        if (service.paymentType === 'one_time') {
-          total += service.price;
-        } else { // daily
-          total += service.price * days;
-        }
-      });
+      const total = serviceTotal(selectedServices.map(withUnit), days);
 
       // Convert cents to dollars
       const basePrice = total / 100;
@@ -432,18 +411,19 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
         platformServices.find(ps => ps.id === selected.serviceId)
       ).filter(Boolean) as PlatformService[]
 
-      const totalDuration = calculateTotalDuration(selectedPlatformServices)
+      const totalDuration = calculateTotalDuration(withOwnTime(selectedPlatformServices))
       setTotalServiceDuration(totalDuration)
 
       // Calculate end time based on start time and total duration (applies to all services)
       const calculatedEnd = calculateEndTime(startTime, totalDuration)
       setCalculatedEndTime(calculatedEnd)
-      setEndTime(calculatedEnd)
+      // An overnight stay ends in the morning, so never fill in an afternoon or evening end.
+      if (!hasOvernightStay || calculatedEnd < '12:00') setEndTime(calculatedEnd)
     } else {
       setTotalServiceDuration(0)
       setCalculatedEndTime(null)
     }
-  }, [selectedServices, platformServices, startTime])
+  }, [selectedServices, platformServices, startTime, hasOvernightStay])
 
   // Auto-adjust times for overnight stays (PM to AM)
   // When overnight service is selected, clear times to show blank pickers with PM/AM preset
@@ -465,7 +445,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
 
   // Validate booking conflicts when dates/times change
   useEffect(() => {
-    if (!selectedContractorId || !dateRange.startDate || !dateRange.endDate) {
+    if (!selectedContractorId || !dateRange.startDate || !dateRange.endDate || !startTime || !endTime) {
       setBookingConflicts([])
       return
     }
@@ -528,10 +508,8 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
   const getServiceName = (serviceId: string) =>
     platformServices.find(ps => ps.id === serviceId)?.name || serviceId;
 
-  const formatPrice = (price: number, paymentType: 'one_time' | 'daily') => {
-    const formattedPrice = `$${(price / 100).toFixed(2)}`;
-    return paymentType === 'daily' ? `${formattedPrice}/day` : formattedPrice;
-  };
+  const formatPrice = (price: number, paymentType: 'one_time' | 'daily', name?: string) =>
+    `$${(price / 100).toFixed(2)}${rateSuffix(withUnit({ paymentType, name }))}`;
 
   // Coupon validation and application
   const handleApplyCoupon = async () => {
@@ -564,7 +542,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
           // For fixed_price coupons, result.finalPrice is the per-day price in cents
           const fixedPricePerDayInCents = result.finalPrice;
           const fixedPricePerDayInDollars = fixedPricePerDayInCents / 100;
-          const totalFixedPrice = fixedPricePerDayInDollars * numberOfDays;
+          const totalFixedPrice = fixedPricePerDayInDollars * billedUnits(selectedServices.map(withUnit), numberOfDays);
           setCalculatedTotalPrice(totalFixedPrice);
         } else if (result.coupon.type === 'percentage') {
           // For percentage coupons, result.finalPrice is the total discounted amount in cents
@@ -609,29 +587,16 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     if (selectedServices.length === 0) return setError('Please select at least one service.');
     if (!selectedPets.length) return setError('Please select at least one pet.');
     if (!dateRange.startDate || !dateRange.endDate) return setError('Please select a start and end date.');
+    if (!startTime || !endTime) return setError('Please choose a start and end time.');
 
-    const days = calculateDays(dateRange.startDate, dateRange.endDate);
+    const days = bookingDays(dateRange.startDate, dateRange.endDate);
     if (days <= 0) return setError('End date must be after start date, for at least one day.');
 
     // Client-side availability validation against contractor's partial/full-day blocks
     const hasConflict = (() => {
       if (!contractorAvailability || !dateRange.startDate || !dateRange.endDate) return false
-      const start = new Date(dateRange.startDate)
-      const end = new Date(dateRange.endDate)
-      start.setUTCHours(0, 0, 0, 0)
-      end.setUTCHours(0, 0, 0, 0)
-      const unavailableDates = contractorAvailability.unavailableDates || []
-      const daily = contractorAvailability.dailyAvailability || []
-      const overlaps = (a: { startTime: string, endTime: string }, b: { startTime: string, endTime: string }) => a.startTime < b.endTime && a.endTime > b.startTime
-      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        const iso = d.toISOString().slice(0, 10)
-        if (unavailableDates.includes(iso)) return true
-        const day = daily.find(x => x.date === iso)
-        if (day?.isFullyUnavailable) return true
-        const slots = day?.unavailableSlots || []
-        if (slots.some(s => overlaps({ startTime, endTime }, { startTime: s.startTime, endTime: s.endTime }))) return true
-      }
-      return false
+      const wanted = bookingBlocks({ startDate: dateRange.startDate, endDate: dateRange.endDate, time: { startTime, endTime } })
+      return overlapping(wanted, calendarBlocks(contractorAvailability)).length > 0
     })()
 
     if (hasConflict) {
@@ -735,8 +700,8 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
         contractorPhone: selectedContractor?.phone || '',
         petIds: selectedPets,
         services: selectedServices,
-        startDate: new Date(`${dateRange.startDate}T${startTime}:00`).toISOString(),
-        endDate: new Date(`${dateRange.endDate}T${endTime}:00`).toISOString(),
+        startDate: newYorkTime(dateRange.startDate, startTime),
+        endDate: newYorkTime(dateRange.endDate, endTime),
         stripeCustomerId: profile.stripeCustomerId,
         totalAmount: totalPaymentAmount, // Total amount client pays (including fees)
         baseServiceAmount: Math.round(finalBaseAmountInDollars * 100), // Base service amount contractor receives (coupon-adjusted)
@@ -774,6 +739,8 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     return selectedServices.some(s => s.serviceId === serviceId);
   };
 
+  const billedCount = billedUnits(selectedServices.map(withUnit), numberOfDays)
+  const billedWord = allNightly(selectedServices.map(withUnit)) ? 'night' : 'day'
   const hasSummaryReady = numberOfDays > 0 && selectedServices.length > 0 && calculatedTotalPrice
 
   const mobileSteps = [
@@ -845,7 +812,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     pets: selectedPets.length > 0,
     contractor: !!selectedContractorId,
     services: selectedServices.length > 0,
-    schedule: !!dateRange.startDate && !!dateRange.endDate,
+    schedule: !!dateRange.startDate && !!dateRange.endDate && !!startTime && !!endTime,
     review: hasSummaryReady,
     confirm: hasSummaryReady,
   }
@@ -887,7 +854,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     onPrevious: goToPreviousStep,
   })
 
-  const sectionCardClassName = 'rounded-[1.75rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6'
+  const sectionCardClassName = 'rounded-[1.75rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6 lg:p-4'
 
 
 
@@ -896,7 +863,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
   return (
     <div ref={containerRef} className="flex h-full min-h-0 flex-col overflow-hidden">
       <form ref={formRef} onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-        <div className="booking-request-scroll flex-1 space-y-5 overflow-y-auto p-4 pb-6 sm:space-y-8 sm:p-6 sm:pb-6">
+        <div className="booking-request-scroll flex flex-1 flex-col gap-5 overflow-y-auto p-4 pb-6 sm:gap-8 sm:p-6 sm:pb-6 lg:grid lg:min-h-0 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,0.95fr)_minmax(0,1.75fr)_minmax(0,1.05fr)] lg:items-start lg:content-start lg:gap-4 lg:p-4">
         <div className="rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-3.5 shadow-sm sm:hidden">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -915,11 +882,11 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
           </div>
         </div>
 
-        <div className="hidden items-start justify-between gap-4 rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-6 shadow-sm sm:flex">
+        <div className="hidden items-start justify-between gap-4 rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-6 shadow-sm sm:flex lg:col-span-4 lg:px-5 lg:py-2">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">New booking</p>
             <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Create your booking request</h2>
-            <p className="mt-2 text-sm text-slate-600">Choose pets, contractor, services, schedule, and final pricing before you submit.</p>
+            <p className="mt-2 text-sm text-slate-600 lg:hidden">Choose pets, contractor, services, schedule, and final pricing before you submit.</p>
           </div>
           <button
             type="button"
@@ -931,6 +898,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
           </button>
         </div>
 
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
         {/* Pet Selection Section */}
         <div
           className={cn(sectionCardClassName, mobileStep !== 0 && 'hidden sm:block')}
@@ -950,7 +918,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
               <p className="text-sm font-medium text-yellow-800">No pets found. Add pets in your dashboard first.</p>
             </div>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {pets.map((pet) => (
               <label
                 key={pet.id}
@@ -1011,384 +979,10 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
           </Select>
         </div>
 
-        {/* Services Selection */}
-        <div
-          className={cn(sectionCardClassName, mobileStep !== 2 && 'hidden sm:block')}
-          onTouchStart={handleMobileTouchStart}
-          onTouchMove={handleMobileTouchMove}
-          onTouchEnd={handleMobileTouchEnd}
-        >
-          <SectionHeader
-            icon={<FileText className="h-4 w-4" />}
-            title="Services"
-            description="Choose the services you need"
-            iconWrapClassName="bg-emerald-100 text-emerald-600"
-            className="mb-5"
-          />
-
-          {isLoadingServices && (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
-              <p className="text-slate-600 ml-3">Loading services...</p>
-            </div>
-          )}
-
-          {!isLoadingServices && contractorServices.length === 0 && selectedContractorId && (
-            <div className="rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white p-3.5">
-              <p className="text-sm font-medium text-slate-600">No services available for this contractor.</p>
-            </div>
-          )}
-
-          {/* Selected services display */}
-          {selectedServices.length > 0 && (
-            <div className="mb-6">
-              <h4 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-slate-700">Selected Services</h4>
-              <div className="mb-3 flex flex-wrap gap-2">
-                {selectedServices.map(service => (
-                  <div key={service.serviceId} className="flex items-center gap-2 rounded-full border border-emerald-200 bg-gradient-to-r from-emerald-50 to-emerald-100 px-3 py-1.5">
-                    <span className="text-xs font-medium text-emerald-800 sm:text-sm">
-                      {service.name} ({formatPrice(service.price, service.paymentType)})
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleServiceToggle(contractorServices.find(s => s.serviceId === service.serviceId)!)}
-                      className="text-emerald-600 hover:text-emerald-800 transition-colors p-1 rounded-full hover:bg-emerald-200"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              {totalServiceDuration > 0 && (
-                <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
-                  <Clock className="h-4 w-4 text-blue-600" />
-                  <span className="text-xs text-blue-800 sm:text-sm">
-                    Total service duration: <strong>{formatDuration(totalServiceDuration)}</strong>
-                    {calculatedEndTime && (
-                      <span className="ml-2">
-                        • End time will be automatically calculated based on your start time
-                      </span>
-                    )}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Service selection grid */}
-          {!isLoadingServices && contractorServices.length > 0 && (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
-              {contractorServices.map(service => {
-                const serviceName = getServiceName(service.serviceId);
-                const checked = isServiceSelected(service.serviceId);
-
-                return (
-                  <div
-                    key={service.serviceId}
-                    className={`group relative cursor-pointer rounded-[1.25rem] border p-3 transition-all duration-200 ${checked
-                      ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-emerald-100 shadow-sm'
-                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    onClick={() => handleServiceToggle(service)}
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <div className={`mt-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-md border-2 transition-all duration-200 ${checked
-                        ? 'bg-emerald-600 border-emerald-600'
-                        : 'bg-white border-slate-300 group-hover:border-emerald-400'
-                        }`}>
-                        {checked && (
-                          <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                          </svg>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h4 className="mb-1 text-sm font-semibold text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-[15px]">
-                          {serviceName}
-                        </h4>
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-bold text-emerald-600 sm:text-base">
-                            {formatPrice(service.price, service.paymentType)}
-                          </span>
-                          <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500 sm:text-xs">
-                            {service.paymentType === 'daily' ? 'Daily rate' : 'One-time fee'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    {checked && (
-                      <div className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 shadow-md">
-                        <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                    )}
-                    {!checked && (
-                      <div className="absolute right-3 top-3 opacity-0 transition-opacity group-hover:opacity-100">
-                        <Plus className="h-4 w-4 text-slate-400" />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Date & Time Selection */}
-        <div
-          className={cn(sectionCardClassName, mobileStep !== 3 && 'hidden sm:block')}
-          onTouchStart={handleMobileTouchStart}
-          onTouchMove={handleMobileTouchMove}
-          onTouchEnd={handleMobileTouchEnd}
-        >
-          <SectionHeader
-            icon={<Calendar className="h-4 w-4" />}
-            title="Schedule"
-            description="Set your service dates and times"
-            iconWrapClassName="bg-purple-100 text-purple-600"
-            className="mb-5"
-          />
-
-          {/* Calendar with overlays for unavailable and booked dates */}
-          <div className="mb-6">
-            <DateRangePicker
-              value={dateRange}
-              onChange={(range) => setDateRange(range)}
-              minDate={new Date().toISOString().slice(0, 10)}
-              unavailableDates={unavailableDatesForCalendar}
-              bookings={contractorBookings}
-              className="w-full"
-              compact
-            />
-          </div>
-
-          <div className="space-y-2 mb-6">
-            <label htmlFor="startTime" className="block text-sm font-semibold text-slate-700">
-              Start Time {hasOvernightStay && <span className="text-xs font-normal text-amber-600">(Evening)</span>}
-            </label>
-            <TimePicker
-              id="startTime"
-              value={startTime}
-              onChange={(val) => {
-                setStartTime(val)
-              }}
-              forcedAmPm={hasOvernightStay ? 'PM' : undefined}
-              className=""
-            />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="endTime" className="block text-sm font-semibold text-slate-700">
-              End Time {hasOvernightStay
-                ? <span className="text-xs font-normal text-amber-600">(Morning)</span>
-                : calculatedEndTime && <span className="text-xs font-normal text-slate-500">(Auto-calculated)</span>
-              }
-            </label>
-            {calculatedEndTime && !hasOvernightStay ? (
-              <div className="relative">
-                <div
-                  id="endTime"
-                  className="h-10 bg-blue-50 border border-blue-300 rounded-xl pr-10 flex items-center px-3 text-sm text-slate-700"
-                  title="End time calculated based on selected services duration"
-                  aria-readonly
-                >
-                  {formatTime12(endTime)}
-                </div>
-                <Clock className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-500" />
-              </div>
-            ) : (
-              <TimePicker
-                id="endTime"
-                value={endTime}
-                onChange={(val) => setEndTime(val)}
-                forcedAmPm={hasOvernightStay ? 'AM' : undefined}
-              />
-            )}
-            {calculatedEndTime && !hasOvernightStay && (
-              <p className="text-xs text-blue-600">
-                Based on {formatDuration(totalServiceDuration)} of selected services
-              </p>
-            )}
-          </div>
-
-        </div>
-
-        {/* Overnight Stay Contact Message */}
-        {hasOvernightStay && (
-          <div className={cn('mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4', mobileStep !== 3 && 'hidden sm:block')}>
-            <div className="flex items-start gap-3">
-              <svg className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <div>
-                <h4 className="font-semibold text-amber-800 mb-1">Overnight Stay (Evening to Morning)</h4>
-                <p className="text-sm text-amber-700">
-                  Overnight stays run from evening to morning the next day. The time period has been automatically adjusted to reflect typical overnight hours (PM to AM).
-                  Please coordinate with your contractor about arrival details, house rules, and any special instructions after booking approval.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-        {/* Contractor Schedule Visualization */}
-        {selectedContractorId && dateRange.startDate && (
-          <div className={cn(mobileStep !== 3 && 'hidden sm:block')}>
-            <ContractorScheduleView
-              contractorId={selectedContractorId}
-              selectedDate={dateRange.startDate}
-              serviceDurationMinutes={totalServiceDuration}
-              onTimeSlotSelect={(startTime, endTime) => {
-                setStartTime(startTime)
-                setEndTime(endTime)
-              }}
-            />
-          </div>
-        )}
-
-
-
-        {/* Availability hint */}
-        {/* Booking Validation Status */}
-        {isValidatingBooking && (
-          <div className={cn('mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3', mobileStep !== 3 && 'hidden sm:block')}>
-            <div className="flex items-center gap-2 text-blue-700">
-              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
-              <span className="text-sm">Checking availability...</span>
-            </div>
-          </div>
-        )}
-
-        {/* Booking Conflicts */}
-        {bookingConflicts.length > 0 && (
-          <div className={cn('mt-4 rounded-xl border border-red-200 bg-red-50 p-4', mobileStep !== 3 && 'hidden sm:block')}>
-            <div className="flex items-center gap-2 text-red-800 mb-1">
-              <AlertTriangle className="w-4 h-4" />
-              <span className="font-semibold">Time Unavailable</span>
-            </div>
-            <p className="text-sm text-red-700">
-              The selected time overlaps an existing booking. Please choose a different start time or date.
-            </p>
-          </div>
-        )}
-
-
-
-        {selectedContractorId && contractorAvailability && (
-          <div className={cn('mt-4 text-sm text-slate-600', mobileStep !== 3 && 'hidden sm:block')}>
-            <p>Contractor uses partial-day availability. If your chosen time overlaps existing blocks, you will be prompted to adjust.</p>
-          </div>
-        )}
-
-        {/* Booking Summary */}
-        {numberOfDays > 0 && selectedServices.length > 0 && calculatedTotalPrice && (
-          <div
-            className={cn('rounded-[1.75rem] border border-blue-200/60 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-5 shadow-sm sm:p-6', mobileStep !== 4 && 'hidden sm:block')}
-            onTouchStart={handleMobileTouchStart}
-            onTouchMove={handleMobileTouchMove}
-            onTouchEnd={handleMobileTouchEnd}
-          >
-            <SectionHeader
-              icon={<CheckCircle2 className="h-4 w-4" />}
-              title="Booking Summary"
-              description="Review your booking details"
-              iconWrapClassName="bg-blue-100 text-blue-600"
-              className="mb-5"
-            />
-
-            <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-4">
-              <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3">
-                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Duration</p>
-                <p className="text-base font-bold text-blue-900 sm:text-2xl">{numberOfDays}</p>
-                <p className="text-[11px] text-blue-600 sm:text-sm">day{numberOfDays !== 1 ? 's' : ''}</p>
-              </div>
-              <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3">
-                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Daily Hours</p>
-                <p className="text-base font-bold text-blue-900 sm:text-2xl">{hoursPerDay}</p>
-                <p className="text-[11px] text-blue-600 sm:text-sm">hour{hoursPerDay !== 1 ? 's' : ''}</p>
-              </div>
-              <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3">
-                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Total Hours</p>
-                <p className="text-base font-bold text-blue-900 sm:text-2xl">{numberOfDays * hoursPerDay}</p>
-                <p className="text-[11px] text-blue-600 sm:text-sm">hour{numberOfDays * hoursPerDay !== 1 ? 's' : ''}</p>
-              </div>
-            </div>
-
-            <div className="space-y-3 sm:space-y-4">
-              <div>
-                <h4 className="mb-2 text-sm font-semibold text-slate-900 sm:mb-3">Services Breakdown:</h4>
-                <div className="space-y-1.5 sm:space-y-2">
-                  {selectedServices.map(service => {
-                    const servicePrice = service.paymentType === 'one_time'
-                      ? service.price
-                      : service.price * numberOfDays;
-
-                    return (
-                      <div key={service.serviceId} className="flex items-center justify-between rounded-lg border border-blue-200/30 bg-white/60 px-3 py-2">
-                        <div className="min-w-0 pr-3">
-                          <span className="text-sm font-medium text-slate-900">{service.name}</span>
-                          <span className="ml-2 text-xs text-slate-600 sm:text-sm">
-                            ({service.paymentType === 'daily' ? 'Daily' : 'One-time'})
-                          </span>
-                        </div>
-                        <span className="shrink-0 text-sm font-bold text-blue-900 sm:text-base">${(servicePrice / 100).toFixed(2)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Fee breakdown */}
-              {(() => {
-                const feeBreakdown = calculateClientFeeBreakdown(calculatedTotalPrice);
-                return (
-                  <div className="rounded-xl border border-blue-200/40 bg-white/80 p-3 sm:p-4">
-                    <div className="space-y-2.5 sm:space-y-3">
-                      {appliedCoupon && originalPrice && (
-                        <div className="flex justify-between text-xs text-slate-600 sm:text-sm">
-                          <span>Original Price:</span>
-                          <span className="line-through">${originalPrice.toFixed(2)}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between text-sm text-slate-700 sm:text-base">
-                        <span>Services Subtotal:</span>
-                        <span className="font-semibold">${calculatedTotalPrice!.toFixed(2)}</span>
-                      </div>
-                      {appliedCoupon && (
-                        <div className="flex justify-between text-xs text-green-600 sm:text-sm">
-                          <span>Coupon Applied ({appliedCoupon.name}):</span>
-                          <span className={calculatedTotalPrice! > originalPrice! ? 'text-red-600' : 'text-green-600'}>
-                            {calculatedTotalPrice! > originalPrice! ? '+' : '-'}${Math.abs(originalPrice! - calculatedTotalPrice!).toFixed(2)}
-                          </span>
-                        </div>
-                      )}
-                      <div className="flex justify-between text-xs text-slate-600 sm:text-sm">
-                        <span>Platform Fee (5%):</span>
-                        <span>+${feeBreakdown.platformFee.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-slate-600 sm:text-sm">
-                        <span>Processing Fee:</span>
-                        <span>+${feeBreakdown.stripeFee.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between border-t border-blue-200 pt-2.5 text-lg font-bold text-blue-900 sm:pt-3 sm:text-xl">
-                        <span>Total Amount:</span>
-                        <span>${feeBreakdown.totalAmount.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              <p className="text-xs text-slate-600 text-center bg-white/60 p-3 rounded-lg border border-blue-200/30">
-                The contractor receives the full service amount. Platform and processing fees support our service operations.
-              </p>
-            </div>
-          </div>
-        )}
-
         {/* Coupon Section */}
         {numberOfDays > 0 && selectedServices.length > 0 && calculatedTotalPrice && (
           <div
-            className={cn('rounded-[1.75rem] border border-green-200/60 bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-4 shadow-sm sm:p-6', mobileStep !== 4 && 'hidden sm:block')}
+            className={cn('rounded-[1.75rem] border border-green-200/60 bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-4 shadow-sm sm:p-6 lg:order-none lg:p-4 max-lg:order-1', mobileStep !== 4 && 'hidden sm:block')}
             onTouchStart={handleMobileTouchStart}
             onTouchMove={handleMobileTouchMove}
             onTouchEnd={handleMobileTouchEnd}
@@ -1439,7 +1033,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                     </svg>
                   </div>
                   <div>
-                    <p className="text-sm font-semibold text-green-800">{appliedCoupon.name}</p>
+                    <p className="text-sm font-semibold text-green-800">{appliedCoupon.name || appliedCoupon.code}</p>
                     <p className="text-xs text-green-600 sm:text-sm">Code: {appliedCoupon.code}</p>
                   </div>
                 </div>
@@ -1464,6 +1058,398 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        </div>
+
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+        {/* Services Selection */}
+        <div
+          className={cn(sectionCardClassName, mobileStep !== 2 && 'hidden sm:block')}
+          onTouchStart={handleMobileTouchStart}
+          onTouchMove={handleMobileTouchMove}
+          onTouchEnd={handleMobileTouchEnd}
+        >
+          <SectionHeader
+            icon={<FileText className="h-4 w-4" />}
+            title="Services"
+            description="Choose the services you need"
+            iconWrapClassName="bg-emerald-100 text-emerald-600"
+            className="mb-5"
+          />
+
+          {isLoadingServices && (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+              <p className="text-slate-600 ml-3">Loading services...</p>
+            </div>
+          )}
+
+          {!isLoadingServices && contractorServices.length === 0 && selectedContractorId && (
+            <div className="rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white p-3.5">
+              <p className="text-sm font-medium text-slate-600">No services available for this contractor.</p>
+            </div>
+          )}
+
+          {/* Selected services display */}
+          {selectedServices.length > 0 && (
+            <div className="mb-6 lg:mb-2">
+              <h4 className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-slate-700 lg:hidden">Selected Services</h4>
+              <div className="mb-3 flex flex-wrap gap-2 lg:hidden">
+                {selectedServices.map(service => (
+                  <div key={service.serviceId} className="flex items-center gap-2 rounded-full border border-emerald-200 bg-gradient-to-r from-emerald-50 to-emerald-100 px-3 py-1.5">
+                    <span className="text-xs font-medium text-emerald-800 sm:text-sm">
+                      {service.name} ({formatPrice(service.price, service.paymentType, service.name)})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleServiceToggle(contractorServices.find(s => s.serviceId === service.serviceId)!)}
+                      className="text-emerald-600 hover:text-emerald-800 transition-colors p-1 rounded-full hover:bg-emerald-200"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {totalServiceDuration > 0 && (
+                <div className="flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3">
+                  <Clock className="h-4 w-4 text-blue-600" />
+                  <span className="text-xs text-blue-800 sm:text-sm">
+                    Total service duration: <strong>{formatDuration(totalServiceDuration)}</strong>
+                    {calculatedEndTime && (
+                      <span className="ml-2">
+                        • End time will be automatically calculated based on your start time
+                      </span>
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Service selection grid */}
+          {!isLoadingServices && contractorServices.length > 0 && (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-1 lg:gap-2">
+              {contractorServices.map(service => {
+                const serviceName = getServiceName(service.serviceId);
+                const checked = isServiceSelected(service.serviceId);
+
+                return (
+                  <div
+                    key={service.serviceId}
+                    className={`group relative cursor-pointer rounded-[1.25rem] border p-3 transition-all duration-200 ${checked
+                      ? 'border-emerald-300 bg-gradient-to-br from-emerald-50 to-emerald-100 shadow-sm'
+                      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    onClick={() => handleServiceToggle(service)}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <div className={`mt-0.5 flex h-4.5 w-4.5 items-center justify-center rounded-md border-2 transition-all duration-200 ${checked
+                        ? 'bg-emerald-600 border-emerald-600'
+                        : 'bg-white border-slate-300 group-hover:border-emerald-400'
+                        }`}>
+                        {checked && (
+                          <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="mb-1 text-sm font-semibold text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-[15px]">
+                          {serviceName}
+                        </h4>
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-sm font-bold text-emerald-600 sm:text-base">
+                            {formatPrice(service.price, service.paymentType, serviceName)}
+                          </span>
+                          <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500 sm:text-xs">
+                            {service.paymentType === 'daily' ? (isOvernightName(serviceName) ? 'Nightly rate' : 'Daily rate') : 'One-time fee'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    {checked && (
+                      <div className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 shadow-md">
+                        <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                        </svg>
+                      </div>
+                    )}
+                    {!checked && (
+                      <div className="absolute right-3 top-3 opacity-0 transition-opacity group-hover:opacity-100">
+                        <Plus className="h-4 w-4 text-slate-400" />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        </div>
+
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+        {/* Date & Time Selection */}
+        <div
+          className={cn(sectionCardClassName, mobileStep !== 3 && 'hidden sm:block')}
+          onTouchStart={handleMobileTouchStart}
+          onTouchMove={handleMobileTouchMove}
+          onTouchEnd={handleMobileTouchEnd}
+        >
+          <SectionHeader
+            icon={<Calendar className="h-4 w-4" />}
+            title="Schedule"
+            description="Set your service dates and times"
+            iconWrapClassName="bg-purple-100 text-purple-600"
+            className="mb-5"
+          />
+
+          {/* Calendar with overlays for unavailable and booked dates */}
+          <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+          <div className="mb-6 lg:mb-0">
+            <DateRangePicker
+              value={dateRange}
+              onChange={(range) => setDateRange(range)}
+              minDate={today()}
+              unavailableDates={unavailableDatesForCalendar}
+              bookings={contractorBookings}
+              className="w-full"
+              compact
+              nightly={billedWord === 'night'}
+            />
+          </div>
+
+          <div>
+          <div className="space-y-2 mb-6 lg:mb-3">
+            <label htmlFor="startTime" className="block text-sm font-semibold text-slate-700">
+              Start Time {hasOvernightStay && <span className="text-xs font-normal text-amber-600">(Evening)</span>}
+            </label>
+            <TimePicker
+              id="startTime"
+              value={startTime}
+              onChange={(val) => {
+                setStartTime(val)
+              }}
+              forcedAmPm={hasOvernightStay ? 'PM' : undefined}
+              className=""
+            />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="endTime" className="block text-sm font-semibold text-slate-700">
+              End Time {hasOvernightStay
+                ? <span className="text-xs font-normal text-amber-600">(Morning)</span>
+                : calculatedEndTime && <span className="text-xs font-normal text-slate-500">(Auto-calculated)</span>
+              }
+            </label>
+            {calculatedEndTime && !hasOvernightStay ? (
+              <div className="relative">
+                <div
+                  id="endTime"
+                  className="h-10 bg-blue-50 border border-blue-300 rounded-xl pr-10 flex items-center px-3 text-sm text-slate-700"
+                  title="End time calculated based on selected services duration"
+                  aria-readonly
+                >
+                  {formatTime12(endTime)}
+                </div>
+                <Clock className="absolute right-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-blue-500" />
+              </div>
+            ) : (
+              <TimePicker
+                id="endTime"
+                value={endTime}
+                onChange={(val) => setEndTime(val)}
+                forcedAmPm={hasOvernightStay ? 'AM' : undefined}
+              />
+            )}
+            {calculatedEndTime && !hasOvernightStay && (
+              <p className="text-xs text-blue-600">
+                Based on {formatDuration(totalServiceDuration)} of selected services
+              </p>
+            )}
+          </div>
+
+        {/* Overnight Stay Contact Message */}
+        {hasOvernightStay && (
+          <div className={cn('mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 lg:hidden', mobileStep !== 3 && 'hidden sm:block')}>
+            <div className="flex items-start gap-3">
+              <svg className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <div>
+                <h4 className="font-semibold text-amber-800 mb-1">Overnight Stay (Evening to Morning)</h4>
+                <p className="text-sm text-amber-700">
+                  Overnight stays run from evening to morning the next day. The time period has been automatically adjusted to reflect typical overnight hours (PM to AM).
+                  Please coordinate with your contractor about arrival details, house rules, and any special instructions after booking approval.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Contractor Schedule Visualization */}
+        {selectedContractorId && dateRange.startDate && (
+          <div className={cn(mobileStep !== 3 && 'hidden sm:block')}>
+            <ContractorScheduleView
+              contractorId={selectedContractorId}
+              selectedDate={dateRange.startDate}
+              serviceDurationMinutes={totalServiceDuration}
+              overnight={hasOvernightStay ? overnightTimes(
+                dateRange.startDate,
+                dateRange.endDate || dateRange.startDate,
+                totalServiceDuration,
+                [...contractorBookings.flatMap(bookingBlocks), ...calendarBlocks(contractorAvailability)],
+              ) : null}
+              onTimeSlotSelect={(startTime, endTime) => {
+                setStartTime(startTime)
+                setEndTime(endTime)
+              }}
+            />
+          </div>
+        )}
+          </div>
+          </div>
+
+        </div>
+
+        {/* Availability hint */}
+        {/* Booking Validation Status */}
+        {isValidatingBooking && (
+          <div className={cn('mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3', mobileStep !== 3 && 'hidden sm:block')}>
+            <div className="flex items-center gap-2 text-blue-700">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-blue-600"></div>
+              <span className="text-sm">Checking availability...</span>
+            </div>
+          </div>
+        )}
+
+        {/* Booking Conflicts */}
+        {bookingConflicts.length > 0 && (
+          <div className={cn('mt-4 rounded-xl border border-red-200 bg-red-50 p-4', mobileStep !== 3 && 'hidden sm:block')}>
+            <div className="flex items-center gap-2 text-red-800 mb-1">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="font-semibold">Time Unavailable</span>
+            </div>
+            <p className="text-sm text-red-700">
+              The selected time overlaps an existing booking. Please choose a different start time or date.
+            </p>
+          </div>
+        )}
+
+
+
+        {selectedContractorId && contractorAvailability && (
+          <div className={cn('mt-4 text-sm text-slate-600', mobileStep !== 3 && 'hidden sm:block')}>
+            <p>Contractor uses partial-day availability. If your chosen time overlaps existing blocks, you will be prompted to adjust.</p>
+          </div>
+        )}
+
+        </div>
+
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+        {!(numberOfDays > 0 && selectedServices.length > 0 && calculatedTotalPrice) && (
+          <div className="hidden rounded-[1.75rem] border-2 border-dashed border-slate-200 p-6 text-center lg:block">
+            <p className="font-semibold text-slate-900">Your price</p>
+            <p className="mt-1 text-sm text-slate-600">It appears here once you have picked services and dates.</p>
+          </div>
+        )}
+        {/* Booking Summary */}
+        {numberOfDays > 0 && selectedServices.length > 0 && calculatedTotalPrice && (
+          <div
+            className={cn('rounded-[1.75rem] border border-blue-200/60 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-5 shadow-sm sm:p-6 lg:p-4', mobileStep !== 4 && 'hidden sm:block')}
+            onTouchStart={handleMobileTouchStart}
+            onTouchMove={handleMobileTouchMove}
+            onTouchEnd={handleMobileTouchEnd}
+          >
+            <SectionHeader
+              icon={<CheckCircle2 className="h-4 w-4" />}
+              title="Booking Summary"
+              description="Review your booking details"
+              iconWrapClassName="bg-blue-100 text-blue-600"
+              className="mb-5 lg:mb-2"
+            />
+
+            <div className="mb-4 grid grid-cols-3 gap-2 sm:mb-6 sm:gap-4 lg:mb-2 lg:gap-2">
+              <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3 lg:p-1.5">
+                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Duration</p>
+                <p className="text-base font-bold text-blue-900 sm:text-2xl">{billedCount}</p>
+                <p className="text-[11px] text-blue-600 sm:text-sm">{billedWord}{billedCount !== 1 ? 's' : ''}</p>
+              </div>
+              <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3 lg:p-1.5">
+                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">{billedWord === 'night' ? 'Nightly Hours' : 'Daily Hours'}</p>
+                <p className="text-base font-bold text-blue-900 sm:text-2xl">{hoursPerDay}</p>
+                <p className="text-[11px] text-blue-600 sm:text-sm">hour{hoursPerDay !== 1 ? 's' : ''}</p>
+              </div>
+              <div className="rounded-xl border border-blue-200/40 bg-white/80 p-2.5 text-center sm:p-3 lg:p-1.5">
+                <p className="mb-1 text-[11px] font-medium text-blue-600 sm:text-sm">Total Hours</p>
+                <p className="text-base font-bold text-blue-900 sm:text-2xl">{billedCount * hoursPerDay}</p>
+                <p className="text-[11px] text-blue-600 sm:text-sm">hour{billedCount * hoursPerDay !== 1 ? 's' : ''}</p>
+              </div>
+            </div>
+
+            <div className="space-y-3 sm:space-y-4 lg:space-y-2">
+              <div>
+                <h4 className="mb-2 text-sm font-semibold text-slate-900 sm:mb-3">Services Breakdown:</h4>
+                <div className="space-y-1.5 sm:space-y-2">
+                  {selectedServices.map(service => {
+                    const servicePrice = service.price * serviceUnits(withUnit(service), numberOfDays);
+
+                    return (
+                      <div key={service.serviceId} className="flex items-center justify-between rounded-lg border border-blue-200/30 bg-white/60 px-3 py-2">
+                        <div className="min-w-0 pr-3">
+                          <span className="text-sm font-medium text-slate-900">{service.name}</span>
+                          <span className="ml-2 text-xs text-slate-600 sm:text-sm">
+                            ({rateSuffix(withUnit(service)) === '/night' ? 'Per night' : service.paymentType === 'daily' ? 'Daily' : 'One-time'})
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-sm font-bold text-blue-900 sm:text-base">${(servicePrice / 100).toFixed(2)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Fee breakdown */}
+              {(() => {
+                const feeBreakdown = calculateClientFeeBreakdown(calculatedTotalPrice);
+                return (
+                  <div className="rounded-xl border border-blue-200/40 bg-white/80 p-3 sm:p-4">
+                    <div className="space-y-2.5 sm:space-y-3">
+                      <div className="flex justify-between text-sm text-slate-700 sm:text-base">
+                        <span>Services Subtotal:</span>
+                        <span className="font-semibold">${(appliedCoupon && originalPrice ? originalPrice : calculatedTotalPrice!).toFixed(2)}</span>
+                      </div>
+                      {appliedCoupon && (
+                        <div className="flex justify-between text-xs text-green-600 sm:text-sm">
+                          <span>Coupon Applied ({appliedCoupon.name || appliedCoupon.code}):</span>
+                          <span className={calculatedTotalPrice! > originalPrice! ? 'text-red-600' : 'text-green-600'}>
+                            {calculatedTotalPrice! > originalPrice! ? '+' : '-'}${Math.abs(originalPrice! - calculatedTotalPrice!).toFixed(2)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-xs text-slate-600 sm:text-sm">
+                        <span>Booking fees:</span>
+                        <span>+${(feeBreakdown.totalAmount - calculatedTotalPrice!).toFixed(2)}</span>
+                      </div>
+                      <div className="flex justify-between border-t border-blue-200 pt-2.5 text-lg font-bold text-blue-900 sm:pt-3 sm:text-xl">
+                        <span>Total Amount:</span>
+                        <span>${feeBreakdown.totalAmount.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {stayExtrasNote(selectedServices) && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 sm:text-sm">
+                  {stayExtrasNote(selectedServices)}
+                </p>
+              )}
+              <AutoReleaseNote reader="owner" />
+              <p className="text-xs text-slate-600 text-center bg-white/60 p-3 rounded-lg border border-blue-200/30">
+                The contractor receives the full service amount.
+              </p>
+            </div>
           </div>
         )}
 
@@ -1494,6 +1480,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
           </div>
         )}
 
+        </div>
         <div
           className={cn('rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:hidden', mobileStep !== 5 && 'hidden')}
           onTouchStart={handleMobileTouchStart}
@@ -1561,7 +1548,17 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
         />
 
         {/* Submit Button */}
-        <div className="hidden justify-center pb-6 sm:flex sm:pb-8">
+        <div className="hidden justify-center pb-6 sm:flex sm:pb-8 lg:items-center lg:gap-4 lg:border-t lg:border-slate-200 lg:px-4 lg:py-3">
+          {hasOvernightStay && (
+            <p className="hidden rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 lg:mr-auto lg:block lg:max-w-4xl">
+              <span className="font-semibold">Overnight Stay (Evening to Morning).</span> Overnight stays run from evening to morning the next day. The time period has been automatically adjusted to reflect typical overnight hours (PM to AM). Please coordinate with your contractor about arrival details, house rules, and any special instructions after booking approval.
+            </p>
+          )}
+          {numberOfDays > 0 && selectedServices.length > 0 && calculatedTotalPrice ? (
+            <p className="hidden shrink-0 text-base font-bold text-blue-900 lg:ml-auto lg:block">
+              Total ${calculateClientFeeBreakdown(calculatedTotalPrice).totalAmount.toFixed(2)}
+            </p>
+          ) : null}
           <Button
             type="submit"
             variant="petCta"
@@ -1596,13 +1593,14 @@ interface ContractorScheduleViewProps {
   contractorId: string
   selectedDate: string
   serviceDurationMinutes: number
+  /** Evening-to-morning times, when an overnight stay is being booked. */
+  overnight: TimeSlot[] | null
   onTimeSlotSelect: (startTime: string, endTime: string) => void
 }
 
-function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMinutes, onTimeSlotSelect }: ContractorScheduleViewProps) {
+function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMinutes, overnight, onTimeSlotSelect }: ContractorScheduleViewProps) {
   const [daySchedule, setDaySchedule] = useState<{
     bookings: any[]
-    availableSlots: any[]
   } | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -1612,16 +1610,11 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
     const loadDaySchedule = async () => {
       setIsLoading(true)
       try {
-        const { getContractorSchedule } = await import('@/lib/firebase/booking-conflicts')
-        const schedule = await getContractorSchedule(contractorId, selectedDate, selectedDate)
-        if (schedule.length > 0) {
-          setDaySchedule(schedule[0])
-        } else {
-          setDaySchedule({ bookings: [], availableSlots: [] })
-        }
+        const { getContractorDay } = await import('@/lib/firebase/booking-conflicts')
+        setDaySchedule({ bookings: await getContractorDay(contractorId, selectedDate) })
       } catch (error) {
         console.error('Error loading contractor schedule:', error)
-        setDaySchedule({ bookings: [], availableSlots: [] })
+        setDaySchedule({ bookings: [] })
       } finally {
         setIsLoading(false)
       }
@@ -1711,6 +1704,7 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
 
   if (!daySchedule) return null
 
+  const slots: TimeSlot[] = overnight || getSmartAvailableSlots(daySchedule.bookings)
   const selectedDateObj = new Date(selectedDate + 'T00:00:00')
   const formattedDate = selectedDateObj.toLocaleDateString('en-US', {
     weekday: 'long',
@@ -1719,7 +1713,7 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
   })
 
   return (
-        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:mt-4 sm:p-4">
+        <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:mt-4 sm:p-4 lg:p-3">
           <h4 className="font-semibold text-slate-800 mb-3">
             Contractor Schedule for {formattedDate}
           </h4>
@@ -1728,26 +1722,28 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
       {/* Available Time Slots */}
       <div>
         <h5 className="text-sm font-medium text-green-700 mb-2">
-          Available Time Slots
-          {serviceDurationMinutes > 0 && (
+          {overnight ? 'Evening to Morning Times' : 'Available Time Slots'}
+          {!overnight && serviceDurationMinutes > 0 && (
             <span className="text-xs text-slate-600 ml-2">
               (Based on {formatDuration(serviceDurationMinutes)} service duration)
             </span>
           )}
         </h5>
-        {getSmartAvailableSlots(daySchedule.bookings).length === 0 ? (
+        {slots.length === 0 ? (
           <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-center">
             <p className="text-sm text-red-600">
-              {serviceDurationMinutes > 0
+              {overnight
+                ? 'The sitter isn’t free for the whole stay at the usual evening times. Try other dates.'
+                : serviceDurationMinutes > 0
                 ? `No available time slots that can accommodate ${formatDuration(serviceDurationMinutes)} service duration`
                 : 'No available time slots for this date'
               }
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:max-h-32 lg:grid-cols-2 lg:overflow-y-auto">
             {/* Smart Time Slots */}
-            {getSmartAvailableSlots(daySchedule.bookings).map((slot: any, index: number) => (
+            {slots.map((slot, index) => (
               <button
                 key={index}
                 type="button"
@@ -1761,7 +1757,7 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
         )}
       </div>
 
-      {daySchedule.bookings.length === 0 && (
+      {!overnight && daySchedule.bookings.length === 0 && (
         <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg">
           <p className="text-sm text-green-700">✅ No existing bookings - full day available</p>
         </div>

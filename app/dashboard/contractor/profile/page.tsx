@@ -1,4 +1,5 @@
 "use client"
+import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react'
 import { useRequireRole } from '../../use-require-role'
 import { useUser } from '@clerk/nextjs'
@@ -20,7 +21,9 @@ import type { Coupon } from '@/types/coupon';
 import { ContractorProfileServiceManager } from './components/contractor-profile-service-manager';
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import { PhotoUpload } from '@/components/PhotoUpload'
-import { MapPin, Phone, Mail, Edit3, Save, X, Star, Award, Tag, Copy, ChevronLeft, ChevronRight } from 'lucide-react'
+import { accountPicture } from '@/lib/avatars'
+import { MapPin, Phone, Mail, Edit3, Save, X, Star, Award, Tag, Copy, ChevronLeft, ChevronRight, User
+} from 'lucide-react'
 import { DashboardPageContent, DashboardPageHeader, DashboardPageShell } from '../../components/dashboard-shell'
 import { RailDots } from '../../components/rail-dots'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
@@ -149,7 +152,7 @@ function ContractorProfilePageContent() {
             postalCode: profile.postalCode || '',
             phone: profile.phone || '',
             email: profile.email || user.primaryEmailAddress?.emailAddress || '',
-            profileImage: profile.profileImage || '',
+            profileImage: profile.profileImage || accountPicture(user),
             veterinarySkills: profile.veterinarySkills || [],
             experience: profile.experience || '',
             certifications: profile.certifications?.length ? profile.certifications.filter(c => c) : [''],
@@ -168,8 +171,13 @@ function ContractorProfilePageContent() {
           };
           setForm(profileData);
           setOriginalForm(profileData);
+          // Clients see the saved picture, so keep the one from the sitter's Google account.
+          if (!profile.profileImage && profileData.profileImage) {
+            updateContractorProfile(user.id, { profileImage: profileData.profileImage })
+              .catch((err) => console.warn('Account picture not saved:', err))
+          }
         } else {
-          const baseForm = {...initialContractorFormState, id: user.id, email: user.primaryEmailAddress?.emailAddress || ''};
+          const baseForm = {...initialContractorFormState, id: user.id, profileImage: accountPicture(user), email: user.primaryEmailAddress?.emailAddress || ''};
           setForm(baseForm);
           setOriginalForm(baseForm);
         }
@@ -326,6 +334,8 @@ function ContractorProfilePageContent() {
       
       // Save immediately to database
       await updateContractorProfile(user.id, { profileImage: url })
+      // It is saved now, so cancelling the rest of the edit must not bring the old picture back.
+      setOriginalForm(prev => ({ ...prev, profileImage: url }))
       
       // Show success message briefly
       setSuccess(true)
@@ -424,37 +434,6 @@ function ContractorProfilePageContent() {
     }
   }, [activeCouponDesktopPage, couponDesktopPageCount])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const mediaQuery = window.matchMedia('(max-width: 639px)')
-
-    const updateCouponRailCardHeight = () => {
-      if (!mediaQuery.matches) {
-        couponRailContainerRef.current?.style.removeProperty('--coupon-rail-card-height')
-        return
-      }
-
-      const railContainer = couponRailContainerRef.current
-      if (!railContainer) return
-
-      const topOffset = railContainer.getBoundingClientRect().top
-      const dotsAndBottomSpacing = 28
-      const nextCardHeight = Math.max(260, window.innerHeight - topOffset - dotsAndBottomSpacing)
-
-      railContainer.style.setProperty('--coupon-rail-card-height', `${nextCardHeight}px`)
-    }
-
-    const frameId = window.requestAnimationFrame(updateCouponRailCardHeight)
-    window.addEventListener('resize', updateCouponRailCardHeight)
-    mediaQuery.addEventListener('change', updateCouponRailCardHeight)
-
-    return () => {
-      window.cancelAnimationFrame(frameId)
-      window.removeEventListener('resize', updateCouponRailCardHeight)
-      mediaQuery.removeEventListener('change', updateCouponRailCardHeight)
-    }
-  }, [coupons.length])
 
   useEffect(() => {
     if (!isDesktopViewport) {
@@ -577,7 +556,7 @@ function ContractorProfilePageContent() {
               <p className="mt-1 text-xs text-slate-600">Share these active discounts with clients.</p>
             </div>
             <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
-              {coupons.length} coupons
+              {plural(coupons.length, 'coupon')}
             </div>
           </div>
         </div>
@@ -589,17 +568,17 @@ function ContractorProfilePageContent() {
               couponRailRef.current = node
             }}
             onScroll={handleCouponRailScroll}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-[8vw] pl-[8vw] pr-[8vw] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pl-0 sm:pr-0 lg:grid-cols-3 2xl:grid-cols-4"
+            className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-[12vw] pl-[12vw] pr-[12vw] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pl-0 sm:pr-0 lg:grid-cols-3 2xl:grid-cols-4"
           >
             {visibleCoupons.map((coupon, index) => (
               <div
                 key={coupon.id}
                 ref={index === 0 ? firstCouponCardRef : undefined}
                 data-contractor-coupon-slide="true"
-                className="block w-[calc(100vw-3rem)] min-w-[calc(100vw-3rem)] max-w-none shrink-0 snap-center snap-always sm:w-auto sm:min-w-0 sm:max-w-none"
+                className="block w-[76vw] min-w-[16.25rem] max-w-[20rem] shrink-0 snap-center snap-always sm:w-auto sm:min-w-0 sm:max-w-none"
               >
                 <Card className="flex h-full rounded-[1.5rem] border border-green-200 bg-white shadow-sm">
-                  <CardContent className="flex h-[var(--coupon-rail-card-height,21rem)] min-h-[12.5rem] flex-1 flex-col gap-3 p-4 sm:h-full sm:p-4">
+                  <CardContent className="flex min-h-[12.5rem] flex-1 flex-col gap-3 p-4 sm:h-full sm:p-4">
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-3 min-h-[2.75rem]">
                         <div className="min-w-0">
@@ -635,12 +614,12 @@ function ContractorProfilePageContent() {
                         <div className="rounded-xl bg-green-50 px-3 py-2.5 ring-1 ring-green-200">
                           <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-green-700">Discount</div>
                           <div className="mt-1 font-semibold text-slate-900">
-                            {coupon.type === 'fixed_price' ? `$${coupon.value.toFixed(2)} per day` : `${coupon.value}% off`}
+                            {coupon.type === 'fixed_price' ? `$${coupon.value.toFixed(2)} per day or night` : `${coupon.value}% off`}
                           </div>
                         </div>
                         <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200">
                           <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Usage</div>
-                          <div className="mt-1 font-semibold text-slate-900">Used {coupon.usageCount} times</div>
+                          <div className="mt-1 font-semibold text-slate-900">Used {plural(coupon.usageCount || 0, 'time')}</div>
                         </div>
                       </div>
                     </div>
@@ -757,7 +736,7 @@ function ContractorProfilePageContent() {
                   <div className="space-y-3">
                     <div>
                       <h2 className="text-2xl font-bold text-slate-900">{form.name || 'Your Name'}</h2>
-                      <p className="mt-1 text-sm text-slate-600">{serviceOfferings.length} services listed</p>
+                      <p className="mt-1 text-sm text-slate-600">{plural(serviceOfferings.length, 'service')} listed</p>
                     </div>
 
                     <div className="space-y-2 text-sm text-slate-600">
@@ -1027,7 +1006,7 @@ function ContractorProfilePageContent() {
         <RailDots count={editSections.length} activeIndex={activeEditStep} className="mt-1" />
       </div>
 
-      <div className="hidden items-center justify-between rounded-[1.5rem] border border-slate-200 bg-white/90 px-4 py-3 shadow-sm sm:flex">
+      <div className="hidden items-center justify-between rounded-[1.5rem] border border-slate-200 bg-white/90 px-4 py-3 shadow-sm sm:flex lg:!hidden">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Profile pages</p>
           <p className="text-sm font-semibold text-slate-900">{profileDesktopEditSections[activeEditStep]?.title}</p>
@@ -1058,12 +1037,32 @@ function ContractorProfilePageContent() {
         </div>
       </div>
 
-      <div {...editSwipeHandlers} className="flex min-h-0 flex-1 flex-col gap-4">
-        <Card className={activeEditStep !== 0 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col'}>
-          <CardHeader className="pb-5">
+      <div {...editSwipeHandlers} className="flex min-h-0 flex-1 flex-col gap-4 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6">
+        <nav aria-label="Profile sections" className="hidden lg:flex lg:flex-col lg:gap-2">
+          {profileDesktopEditSections.map((section, index) => (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => setActiveEditStep(index)}
+              aria-current={index === activeEditStep ? 'step' : undefined}
+              className={`flex items-center gap-3 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition-colors ${
+                index === activeEditStep
+                  ? 'border-blue-200 bg-blue-50 text-slate-900 shadow-sm'
+                  : 'border-transparent text-slate-600 hover:bg-white hover:text-slate-900'
+              }`}
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm">
+                {section.id === 'basic' ? <User className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}
+              </span>
+              {section.title}
+            </button>
+          ))}
+        </nav>
+        <Card className={activeEditStep !== 0 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col lg:overflow-y-auto'}>
+          <CardHeader className="pb-5 lg:pb-3">
             <CardTitle className="text-lg font-semibold text-slate-900 sm:text-xl">Basic Information</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-5 sm:min-h-0 sm:flex-1 sm:space-y-6">
+          <CardContent className="space-y-5 sm:min-h-0 sm:flex-1 sm:space-y-6 lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8 lg:space-y-0">
             <div className="w-full max-w-sm mx-auto">
               <PhotoUpload
                 label="Profile Picture"
@@ -1072,6 +1071,7 @@ function ContractorProfilePageContent() {
                 onUpload={handleAvatarUpload}
                 disabled={saving || isUploadingAvatar}
                 enableCropping={true}
+                avatars
                 aspectRatio={1}
                 previewSize="md"
                 quality={0.9}
@@ -1079,6 +1079,7 @@ function ContractorProfilePageContent() {
               {isUploadingAvatar ? <p className="mt-2 text-sm text-blue-600">Saving profile picture...</p> : null}
             </div>
 
+            <div className="space-y-5 sm:space-y-6 lg:space-y-5">
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
               <div className="space-y-2">
                 <Label htmlFor="name" className="text-sm font-semibold text-slate-700">Full Name *</Label>
@@ -1117,11 +1118,12 @@ function ContractorProfilePageContent() {
                 placeholder="Tell clients about your experience, approach to pet care, and what makes you special..."
               />
             </div>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className={activeEditStep !== 1 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col'}>
-          <CardHeader className="pb-5">
+        <Card className={activeEditStep !== 1 ? 'hidden rounded-2xl border-0 bg-white shadow-sm' : 'rounded-2xl border-0 bg-white shadow-sm sm:flex sm:min-h-0 sm:flex-1 sm:flex-col lg:overflow-y-auto'}>
+          <CardHeader className="pb-5 lg:pb-3">
             <CardTitle className="text-lg font-semibold text-slate-900 sm:text-xl">Location & Service Area</CardTitle>
           </CardHeader>
           <CardContent className="space-y-5 sm:min-h-0 sm:flex-1 sm:space-y-6">
@@ -1204,7 +1206,7 @@ function ContractorProfilePageContent() {
                   Contractor profile
                 </Badge>
                 <Badge variant="secondary" className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-medium text-slate-600">
-                  {serviceOfferings.length} services listed
+                  {plural(serviceOfferings.length, 'service')} listed
                 </Badge>
               </>
             }
@@ -1261,9 +1263,10 @@ function ContractorProfilePageContent() {
 
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50/60">
-      <DashboardPageContent className="space-y-6 pb-8 pt-5 sm:space-y-8 lg:flex lg:min-h-[calc(100dvh-4rem)] lg:flex-col lg:pb-6">
+      <DashboardPageContent className="space-y-6 pb-8 pt-5 sm:space-y-8 lg:flex lg:h-[100dvh] lg:flex-col lg:space-y-4 lg:py-4">
         <DashboardPageHeader
           variant="summary"
+          className="lg:!p-4 lg:[&_p]:hidden lg:[&_.flex-wrap]:hidden"
           title="Edit Profile"
           description="Update your professional information and keep your services current for clients."
           eyebrow={
@@ -1327,8 +1330,8 @@ function ContractorProfilePageContent() {
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="profile" className="min-h-0 flex-1 overflow-hidden">
-            <form id="contractorProfileForm" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4">
+          <TabsContent value="profile" className="min-h-0 flex-1 overflow-hidden data-[state=active]:lg:flex data-[state=active]:lg:flex-col">
+            <form id="contractorProfileForm" onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-4 lg:h-full">
               {renderProfileEditContent()}
 
               {error ? (
@@ -1342,7 +1345,7 @@ function ContractorProfilePageContent() {
                 </div>
               ) : null}
 
-              <div className="flex justify-end lg:mt-auto">
+              <div className="flex justify-end lg:hidden">
                 <Button
                   type="submit"
                   form="contractorProfileForm"
@@ -1367,13 +1370,13 @@ function ContractorProfilePageContent() {
             </form>
           </TabsContent>
 
-          <TabsContent value="services" className="min-h-0 flex-1 overflow-hidden">
+          <TabsContent value="services" className="min-h-0 flex-1 overflow-hidden lg:overflow-y-auto">
             <div className="min-h-0 pr-1">
               {renderServiceManager()}
             </div>
           </TabsContent>
 
-          <TabsContent value="coupons" className="min-h-0 flex-1 overflow-hidden">
+          <TabsContent value="coupons" className="min-h-0 flex-1 overflow-hidden lg:overflow-y-auto">
             <div className="min-h-0 pr-1">
               {renderCouponsView()}
             </div>

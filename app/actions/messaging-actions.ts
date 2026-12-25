@@ -24,6 +24,7 @@ import type {
 } from "@/types/messaging";
 import { auth } from "@clerk/nextjs/server";
 import { getBookingById } from "@/lib/firebase/bookings";
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 // Helper to convert Firestore Timestamps in a Chat object
 function convertChatTimestamps(chatData: DocumentData): Chat {
@@ -66,6 +67,7 @@ export interface ActionResult<T = null> {
 export async function validateThreadAccess(
   bookingId: string,
 ): Promise<ActionResult<{ chatExists: boolean; bookingExists: boolean }>> {
+  await ensureServerSession()
   const authResult = await auth();
   if (!authResult || !authResult.userId) {
     return { success: false, error: "User not authenticated.", errorCode: "UNAUTHENTICATED" };
@@ -123,6 +125,7 @@ export async function validateThreadAccess(
 export async function createOrGetChat(
   chatInput: ChatInputData,
 ): Promise<ActionResult<Chat>> {
+  await ensureServerSession()
   const authResult = await auth();
   if (!authResult || !authResult.userId) {
     return { success: false, error: "User not authenticated.", errorCode: "UNAUTHENTICATED" };
@@ -143,6 +146,19 @@ export async function createOrGetChat(
   const chatDocRef = doc(db, "chats", chatInput.bookingId);
 
   try {
+    const booking = await getBookingById(chatInput.bookingId);
+    if (
+      !booking ||
+      booking.clientId !== chatInput.clientUserId ||
+      booking.contractorId !== chatInput.contractorUserId
+    ) {
+      return {
+        success: false,
+        error: "User is not a participant of this booking.",
+        errorCode: "FORBIDDEN",
+      };
+    }
+
     const chatDocSnap = await getDoc(chatDocRef);
 
     if (chatDocSnap.exists()) {
@@ -216,6 +232,7 @@ export async function createOrGetChat(
 export async function sendMessage(
   messageInput: MessageInputData,
 ): Promise<ActionResult<Message>> {
+  await ensureServerSession()
   const authResult = await auth();
   if (!authResult || !authResult.userId) {
     return { success: false, error: "User not authenticated.", errorCode: "UNAUTHENTICATED" };
@@ -333,6 +350,7 @@ export async function sendMessage(
  * Retrieves all chats for the currently authenticated user.
  */
 export async function getChatsForUser(): Promise<ActionResult<Chat[]>> {
+  await ensureServerSession()
   const authResult = await auth();
   if (!authResult || !authResult.userId) {
     return { success: false, error: "User not authenticated.", errorCode: "UNAUTHENTICATED" };
@@ -388,6 +406,7 @@ export async function getChatsForUser(): Promise<ActionResult<Chat[]>> {
 export async function getMessagesForChat(
   chatId: string,
 ): Promise<ActionResult<Message[]>> {
+  await ensureServerSession()
   const authResult = await auth();
   if (!authResult || !authResult.userId) {
     return { success: false, error: "User not authenticated.", errorCode: "UNAUTHENTICATED" };
@@ -455,6 +474,7 @@ export async function getMessagesForChat(
 export async function markMessagesAsRead(
   chatId: string,
 ): Promise<ActionResult> {
+  await ensureServerSession()
   const authResult = await auth();
   if (!authResult || !authResult.userId) {
     return { success: false, error: "User not authenticated.", errorCode: "UNAUTHENTICATED" };
@@ -560,6 +580,7 @@ export async function isOpenBookingStatus(status?: string): Promise<boolean> {
 export async function deleteChat(
   chatId: string,
 ): Promise<ActionResult> {
+  await ensureServerSession()
   const authResult = await auth();
   if (!authResult || !authResult.userId) {
     return { success: false, error: "User not authenticated.", errorCode: "UNAUTHENTICATED" };

@@ -49,7 +49,7 @@ export default function PreviewPortal() {
     const getViewportStyle = () => {
         switch (viewport) {
             case 'mobile':
-                return { width: '375px', height: '667px' }
+                return { width: '375px', height: '667px', maxWidth: '100%' }
             case 'tablet':
                 return { width: '768px', height: '1024px' }
             case 'desktop':
@@ -61,9 +61,9 @@ export default function PreviewPortal() {
     const iframeSrc = `${currentPath}${currentPath.includes('?') ? '&' : '?'}preview=admin`
 
     return (
-        <div className="flex flex-col h-[calc(100vh-8rem)] gap-4">
+        <div className="flex flex-col gap-4 lg:h-[calc(100vh-8rem)]">
             {/* Control Bar */}
-            <Card className="p-4 flex flex-wrap items-center gap-4 bg-background border-b rounded-none shadow-sm sticky top-0 z-10">
+            <Card className="p-4 flex flex-wrap items-center gap-4 bg-background border-b rounded-none shadow-sm lg:sticky lg:top-0 lg:z-10">
                 <div className="flex items-center gap-2">
                     <span className="font-semibold text-sm">View as:</span>
                     <Select value={role} onValueChange={(v) => handleRoleChange(v as Role)}>
@@ -77,7 +77,7 @@ export default function PreviewPortal() {
                     </Select>
                 </div>
 
-                <div className="h-6 w-px bg-border mx-2" />
+                <div className="hidden h-6 w-px bg-border mx-2 lg:block" />
 
                 <div className="flex items-center gap-2">
                     <Button
@@ -106,9 +106,9 @@ export default function PreviewPortal() {
                     </Button>
                 </div>
 
-                <div className="h-6 w-px bg-border mx-2" />
+                <div className="hidden h-6 w-px bg-border mx-2 lg:block" />
 
-                <div className="flex-1 flex items-center gap-2 truncate text-sm text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-md">
+                <div className="hidden flex-1 lg:flex items-center gap-2 truncate text-sm text-muted-foreground bg-muted/50 px-3 py-1.5 rounded-md">
                     <span className="font-mono">{iframeSrc}</span>
                 </div>
 
@@ -127,14 +127,14 @@ export default function PreviewPortal() {
                 </div>
             </Card>
 
-            <div className="flex flex-1 gap-4 overflow-hidden">
+            <div className="flex flex-col gap-4 lg:flex-1 lg:flex-row lg:overflow-hidden">
                 {/* Sidebar Routes */}
-                <Card className="w-64 flex-shrink-0 overflow-y-auto">
+                <Card className="w-full flex-shrink-0 lg:w-64 lg:overflow-y-auto">
                     <div className="p-4 space-y-2">
                         <h3 className="font-semibold text-sm text-muted-foreground mb-4 uppercase tracking-wider">
                             {role} Routes
                         </h3>
-                        <div className="space-y-1">
+                        <div className="grid grid-cols-2 gap-1 lg:block lg:space-y-1">
                             {routes[role].map((route) => (
                                 <button
                                     key={route.path}
@@ -151,7 +151,7 @@ export default function PreviewPortal() {
                             ))}
                         </div>
 
-                        <div className="mt-8 pt-4 border-t">
+                        <div className="mt-8 hidden pt-4 border-t lg:block">
                             <h3 className="font-semibold text-sm text-muted-foreground mb-2">Instructions</h3>
                             <p className="text-xs text-muted-foreground leading-relaxed">
                                 Interact with the page on the right just like a real user.
@@ -162,7 +162,7 @@ export default function PreviewPortal() {
                 </Card>
 
                 {/* Preview Area */}
-                <div className="flex-1 bg-slate-100 rounded-lg border overflow-hidden relative flex items-center justify-center">
+                <div className="h-[75vh] bg-slate-100 rounded-lg border overflow-hidden relative flex items-center justify-center lg:h-auto lg:flex-1">
                     <div
                         style={getViewportStyle()}
                         className={cn(

@@ -3,6 +3,7 @@ import { isAdmin } from '@/lib/auth/role-helpers'
 import { redirect } from 'next/navigation'
 import {
   getAllContractorApplications,
+  getContractorApplicationStatus,
   updateContractorApplicationStatus,
   updateContractorProfile,
   updateContractorApplicationScreeningScore,
@@ -10,11 +11,15 @@ import {
   deleteContractorApplication,
 } from '@/lib/firebase/contractors'
 import AdminApplicationsClient, { type Application } from './AdminApplicationsClient'
+import { ensureServerSession } from '@/lib/firebase/server-session'
+import { sendApplicationDecision } from '@/lib/email/notifications'
+import { applicantFrom } from '@/lib/notifications/applicant'
 
 // Helper function to serialize Firestore timestamps
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) return obj
   if (typeof obj !== 'object') return obj
+  if (obj instanceof Date) return obj.toISOString()
   
   if (obj.toDate && typeof obj.toDate === 'function') {
     // This is a Firestore Timestamp
@@ -34,6 +39,10 @@ function serializeTimestamps(obj: any): any {
 
 async function approveContractor(id: string) {
   'use server'
+  await ensureServerSession()
+  const user = await currentUser()
+  if (!user || !isAdmin(user)) redirect('/not-authorized')
+  const before = await getContractorApplicationStatus(id)
   await updateContractorApplicationStatus(id, 'approved')
   
   const applicationsData = await getAllContractorApplications()
@@ -68,10 +77,15 @@ async function approveContractor(id: string) {
       }
     })
   }
+  if (application && before !== 'approved' && !application.isTestData) await sendApplicationDecision(applicantFrom(application), true)
 }
 
 async function rejectContractor(id: string) {
   'use server'
+  await ensureServerSession()
+  const user = await currentUser()
+  if (!user || !isAdmin(user)) redirect('/not-authorized')
+  const before = await getContractorApplicationStatus(id)
   await updateContractorApplicationStatus(id, 'rejected')
   
   const applicationsData = await getAllContractorApplications()
@@ -106,10 +120,14 @@ async function rejectContractor(id: string) {
       }
     })
   }
+  if (application && before !== 'rejected' && !application.isTestData) await sendApplicationDecision(applicantFrom(application), false)
 }
 
 async function reinstateContractor(id: string) {
   'use server'
+  await ensureServerSession()
+  const user = await currentUser()
+  if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationStatus(id, 'pending')
   
   const applicationsData = await getAllContractorApplications()
@@ -148,6 +166,7 @@ async function reinstateContractor(id: string) {
 
 async function gradeApplication(id: string, score: number) {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await updateContractorApplicationScreeningScore(id, score, user.emailAddresses[0]?.emailAddress || 'unknown')
@@ -155,6 +174,7 @@ async function gradeApplication(id: string, score: number) {
 
 async function createTestApplication() {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await createTestContractorApplication()
@@ -162,12 +182,14 @@ async function createTestApplication() {
 
 async function deleteApplication(id: string) {
   'use server'
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) redirect('/not-authorized')
   await deleteContractorApplication(id)
 }
 
 export default async function AdminApplicationsPage() {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     redirect('/not-authorized')

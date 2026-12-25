@@ -63,7 +63,7 @@ export function MobileStepFooter({
         </Button>
 
         {isFinalStep ? (
-          hideNextOnFinal ? (
+          hideNextOnFinal || !onFinalAction ? (
             <div className="min-w-[8.5rem]" />
           ) : (
             <Button
@@ -71,7 +71,7 @@ export function MobileStepFooter({
               variant="petCta"
               size="pill"
               onClick={onFinalAction}
-              disabled={finalActionDisabled || !onFinalAction}
+              disabled={finalActionDisabled}
               className={cn('min-w-[9rem] flex-[1.15] rounded-2xl', nextButtonClassName)}
             >
               {finalActionLabel || 'Continue'}

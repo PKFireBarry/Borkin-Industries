@@ -3,8 +3,10 @@ import { collection, getDocs } from 'firebase/firestore'
 import { db } from '@/firebase'
 import { currentUser } from '@clerk/nextjs/server'
 import { isAdmin } from '@/lib/auth/role-helpers'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function GET(_req: NextRequest) {
+  await ensureServerSession()
   // Verify admin authorization
   const user = await currentUser()
   if (!user || !isAdmin(user)) {

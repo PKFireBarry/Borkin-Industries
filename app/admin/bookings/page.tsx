@@ -1,17 +1,21 @@
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { getAllBookings } from '@/lib/firebase/bookings'
 import { getAllClients } from '@/lib/firebase/clients'
 import { getAllContractors } from '@/lib/firebase/contractors'
+import { getAllCoupons } from '@/lib/firebase/coupons'
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import AdminBookingsClient from './AdminBookingsClient'
 import { currentUser } from '@clerk/nextjs/server'
 import { isAdmin } from '@/lib/auth/role-helpers'
 import { redirect } from 'next/navigation'
 import BookingsSummary from './BookingsSummary'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 // Helper function to serialize Firestore timestamps
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) return obj
   if (typeof obj !== 'object') return obj
+  if (obj instanceof Date) return obj.toISOString()
   
   if (obj.toDate && typeof obj.toDate === 'function') {
     // This is a Firestore Timestamp
@@ -61,17 +65,19 @@ function robustGetTime(dateValue: string | Date | { seconds: number, nanoseconds
 }
 
 export default async function AdminBookingsPage() {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     redirect('/not-authorized')
   }
 
   // Fetch all data concurrently
-  const [bookingsData, clients, contractors, services] = await Promise.all([
+  const [bookingsData, clients, contractors, services, coupons] = await Promise.all([
     getAllBookings(),
     getAllClients(),
     getAllContractors(),
-    getAllPlatformServices()
+    getAllPlatformServices(),
+    getAllCoupons()
   ]);
 
   // Serialize timestamps in all data
@@ -108,16 +114,25 @@ export default async function AdminBookingsPage() {
           View and manage all booking activities on the platform.
         </p>
       </div>
-      <div className="space-y-10">
-        {/* Pass the correctly typed bookings to child components */}
-        <BookingsSummary bookings={bookings} />
-        <AdminBookingsClient
-          bookings={bookings}
-          services={serializedServices}
-          clients={serializedClients}
-          contractors={serializedContractors}
-        />
-      </div>
+      <Tabs defaultValue="list" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="list">All bookings</TabsTrigger>
+          <TabsTrigger value="summary">Summary</TabsTrigger>
+        </TabsList>
+        <TabsContent value="list">
+          {/* Pass the correctly typed bookings to child components */}
+          <AdminBookingsClient
+            bookings={bookings}
+            services={serializedServices}
+            clients={serializedClients}
+            contractors={serializedContractors}
+            coupons={coupons.map(({ code, type, value }) => ({ code, type, value }))}
+          />
+        </TabsContent>
+        <TabsContent value="summary">
+          <BookingsSummary bookings={bookings} />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 } 

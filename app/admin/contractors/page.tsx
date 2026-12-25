@@ -4,11 +4,13 @@ import AdminContractorsClient from './AdminContractorsClient'
 import { currentUser } from '@clerk/nextjs/server'
 import { isAdmin } from '@/lib/auth/role-helpers'
 import { redirect } from 'next/navigation'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 // Helper function to serialize Firestore timestamps
 function serializeTimestamps(obj: any): any {
   if (obj === null || obj === undefined) return obj
   if (typeof obj !== 'object') return obj
+  if (obj instanceof Date) return obj.toISOString()
   
   if (obj.toDate && typeof obj.toDate === 'function') {
     // This is a Firestore Timestamp
@@ -27,6 +29,7 @@ function serializeTimestamps(obj: any): any {
 }
 
 export default async function AdminContractorsPage() {
+  await ensureServerSession()
   const user = await currentUser()
   if (!user || !isAdmin(user)) {
     redirect('/not-authorized')

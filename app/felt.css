@@ -1,0 +1,254 @@
+/* Felt and yarn look for the public homepage. Colors stay in the live site's five
+   families (blue, purple, pink, green, yellow) in pastel, with one deep ink. */
+:root {
+  --felt-ink: #2b2159;
+  --felt-ink-soft: #57507f;
+  --felt-white: #fffdfb;
+  --felt-sky: #dcebff;
+  --felt-sky-mid: #a9cbff;
+  --felt-blue: #4a72ea;
+  --felt-lilac: #efe8ff;
+  --felt-lilac-mid: #cdb9fb;
+  --felt-purple: #7a4be0;
+  --felt-pink: #ffecf2;
+  --felt-pink-mid: #ffb9cd;
+  --felt-rose: #e5477c;
+  --felt-mint: #e2f6e8;
+  --felt-mint-mid: #a5dfb8;
+  --felt-green: #2b8d57;
+  --felt-butter: #fff4d6;
+  --felt-butter-mid: #ffdc85;
+  --felt-gold: #b97a05;
+  --felt-night: #2a2060;
+}
+
+.felt-page {
+  color: var(--felt-ink);
+  background: var(--felt-white);
+}
+
+.felt-surface {
+  background-color: var(--felt);
+  background-image: url('/felt/fibers.webp');
+  background-size: 256px 256px;
+}
+
+/* A cut piece of felt: soft edge, a little thickness, a tinted shadow. */
+.felt-piece {
+  position: relative;
+  background-color: var(--felt);
+  background-image: url('/felt/fibers.webp');
+  background-size: 256px 256px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 4px 0 color-mix(in srgb, var(--felt) 78%, #5a4b9c),
+    0 26px 44px -26px rgba(58, 45, 125, 0.42);
+}
+
+.felt-stitch {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.felt-heading {
+  font-family: var(--home-font-display);
+  font-size: clamp(2.35rem, 5.4vw, 4.4rem);
+  line-height: 1;
+  color: var(--felt-ink);
+  text-wrap: balance;
+}
+
+.felt-lead {
+  font-size: clamp(1.0625rem, 1.6vw, 1.25rem);
+  line-height: 1.6;
+  color: var(--felt-ink-soft);
+  text-wrap: balance;
+}
+
+.felt-inner {
+  width: 100%;
+  max-width: 76rem;
+  margin-inline: auto;
+  padding-inline: clamp(1.125rem, 4vw, 2.5rem);
+  padding-block: clamp(6rem, 10vw, 8.5rem) clamp(4.5rem, 8vw, 7rem);
+}
+
+.felt-focus:focus-visible {
+  outline: 3px solid var(--felt-purple);
+  outline-offset: 4px;
+}
+
+/* Buttons: a stitched patch that presses into the page. */
+.felt-button {
+  position: relative;
+  isolation: isolate;
+  border-radius: 1.125rem;
+  font-family: var(--home-font-body);
+  font-weight: 600;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 5px 0 var(--press),
+    0 18px 28px -16px rgba(58, 45, 125, 0.55);
+}
+
+.felt-button::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px dashed var(--thread);
+  border-radius: 0.8rem;
+  pointer-events: none;
+}
+
+.felt-button:active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 1px 0 var(--press),
+    0 8px 14px -10px rgba(58, 45, 125, 0.5);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .felt-button:hover:not(:active) {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 7px 0 var(--press),
+      0 22px 30px -16px rgba(58, 45, 125, 0.55);
+  }
+}
+
+/* The seam between two sections: one drifting felt edge with one running stitch. */
+.felt-seam {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 46px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.felt-seam-tile {
+  position: absolute;
+  inset: 0 -640px 0 0;
+  background-repeat: repeat-x;
+  background-size: 640px 46px;
+  animation: felt-drift 34s linear infinite;
+}
+
+@keyframes felt-drift {
+  to {
+    transform: translate3d(-640px, 0, 0);
+  }
+}
+
+/* Pets */
+.felt-pet {
+  filter: drop-shadow(0 10px 10px rgba(43, 33, 89, 0.22));
+  transform-origin: 50% 100%;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .felt-pet-hover:hover {
+    animation: felt-wiggle 700ms ease-in-out;
+  }
+}
+
+@keyframes felt-wiggle {
+  25% {
+    rotate: -3deg;
+  }
+  60% {
+    rotate: 2.5deg;
+  }
+}
+
+/* Photo prints hanging on the yarn line. */
+.felt-hang {
+  transform-origin: 50% 0;
+  rotate: var(--tilt, 0deg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .felt-hang:hover {
+    animation: felt-swing 1.4s ease-in-out;
+  }
+}
+
+@keyframes felt-swing {
+  20% {
+    rotate: calc(var(--tilt, 0deg) + 2.4deg);
+  }
+  55% {
+    rotate: calc(var(--tilt, 0deg) - 1.6deg);
+  }
+  80% {
+    rotate: calc(var(--tilt, 0deg) + 0.7deg);
+  }
+}
+
+@keyframes felt-rise {
+  0% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0;
+  }
+  14%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(var(--rise, -420px)) scale(1);
+    opacity: 0;
+  }
+}
+
+.felt-rise {
+  animation: felt-rise var(--dur, 11s) linear var(--wait, 0s) infinite both;
+}
+
+@keyframes felt-sway {
+  50% {
+    rotate: 3deg;
+  }
+}
+
+.felt-sway {
+  transform-origin: 50% 0;
+  rotate: -3deg;
+  animation: felt-sway 7s ease-in-out infinite;
+}
+
+.felt-spin {
+  transform-origin: 50% 50%;
+  animation: felt-spin 60s linear infinite;
+}
+
+@keyframes felt-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .felt-seam-tile,
+  .felt-rise,
+  .felt-sway,
+  .felt-spin,
+  .felt-hang:hover,
+  .felt-pet-hover:hover {
+    animation: none;
+  }
+
+  .felt-rise {
+    transform: translateY(calc(var(--rise, -420px) * 0.45));
+  }
+
+  .felt-button {
+    transition: none;
+  }
+}

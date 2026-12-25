@@ -8,6 +8,8 @@ import { usePathname } from 'next/navigation'
 import { SignOutButton, UserButton, useUser } from '@clerk/nextjs'
 import { getChatsForUser } from '@/app/actions/messaging-actions'
 import { AdminNav } from './components/admin-nav'
+import { AddToHomeScreen } from '@/components/add-to-home-screen'
+import { FirebaseGate } from '@/components/firebase-session'
 import { Button } from '@/components/ui/button'
 import {
   Calendar,
@@ -127,7 +129,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   }, [user?.id, pathname])
 
   if (isContractorApply) {
-    return <>{children}</>
+    return <FirebaseGate>{children}</FirebaseGate>
   }
 
   const navItems = role && navItemsByRole[role] ? navItemsByRole[role] : []
@@ -154,8 +156,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   }
 
   return (
-    <div className="min-h-screen bg-muted/40 lg:flex lg:flex-row">
-      <div className="lg:hidden fixed inset-x-0 top-0 z-40 flex items-center px-4 pt-4">
+    <div className="app-felt min-h-screen bg-muted/40 lg:flex lg:flex-row">
+      <div className="app-topbar lg:hidden fixed inset-x-0 top-0 z-40 flex items-center gap-3 border-b px-4 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)]">
         <Button
           variant="outline"
           size="icon"
@@ -165,6 +167,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         >
           <Menu className="h-5 w-5" />
         </Button>
+        <Link href={role === 'contractor' ? '/dashboard/contractor' : '/dashboard'} className="app-wordmark">Borkin</Link>
       </div>
 
       {navItems.length > 0 ? (
@@ -211,6 +214,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    data-nav-active={isActive}
                     className={cn(
                       'flex items-center rounded-[1rem] px-3 py-2.5 text-sm font-medium transition-colors',
                       isActive
@@ -308,6 +312,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                       <li key={item.href}>
                         <Link
                           href={item.href}
+                          data-nav-active={isActive}
                           className={cn(
                             'flex items-center gap-3 rounded-[1rem] px-3 py-3 text-sm font-medium transition-colors',
                             isActive
@@ -331,12 +336,13 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                   })}
                 </ul>
 
-                <div className="mt-6 rounded-[1.25rem] border border-slate-200/70 bg-slate-50/70 p-3">
+                <div className="mt-6 rounded-[1.25rem] border border-slate-200/70 bg-slate-50/70 p-3 empty:hidden">
                   <AdminNav />
                 </div>
               </div>
 
               <div className="shrink-0 border-t border-slate-200/70 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4">
+                <AddToHomeScreen className="mb-3" />
                 <SignOutButton>
                   <button
                     type="button"
@@ -352,8 +358,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         </div>
       ) : null}
 
-      <main className="min-w-0 flex-1 overflow-x-hidden pt-20 lg:pt-0">
-        {children}
+      <main className="min-w-0 flex-1 overflow-x-hidden pt-[calc(env(safe-area-inset-top)+3.75rem)] lg:pt-0">
+        <FirebaseGate>{children}</FirebaseGate>
       </main>
     </div>
   )

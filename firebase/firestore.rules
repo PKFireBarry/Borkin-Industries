@@ -1,37 +1,142 @@
 rules_version = '2';
+
+// Publish only after the app that signs in to Firebase is live and
+// FIREBASE_SERVICE_ACCOUNT_KEY is set, or every page will stop loading.
+//
+// Every visitor who counts carries app == true, which only this app's server can
+// put in a token. A Firebase account made any other way gets nothing.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Clients: users can only read/write their own document
-    match /clients/{clientId} {
-      allow read, write: if request.auth != null && request.auth.uid == clientId;
+    function signedIn() {
+      return request.auth != null && request.auth.token.get('app', false) == true;
+    }
+    function isStaff() {
+      return signedIn() && (request.auth.token.get('server', false) == true
+        || request.auth.token.get('role', '') == 'admin');
+    }
+    function isSelf(id) {
+      return signedIn() && request.auth.uid == id;
+    }
+    function changed() {
+      return request.resource.data.diff(resource.data).affectedKeys();
     }
 
-    // Contractors: users can only read/write their own document
-    match /contractors/{contractorId} {
-      allow read, write: if request.auth != null && request.auth.uid == contractorId;
-    }
-
-    // Bookings: authenticated users can create, but only involved parties can read
-    match /bookings/{bookingId} {
-      allow create: if request.auth != null;
-      allow read: if request.auth != null && (
-        request.auth.uid == resource.data.clientId ||
-        request.auth.uid == resource.data.contractorId
-      );
-      // Only the client or contractor can update/cancel their own booking
-      allow update, delete: if request.auth != null && (
-        request.auth.uid == resource.data.clientId ||
-        request.auth.uid == resource.data.contractorId
-      );
-    }
-
-    // Admin: allow read/write to all docs for users with a custom claim 'admin' == true
-    function isAdmin() {
-      return request.auth.token.admin == true;
-    }
+    // The server and admins can do everything.
     match /{document=**} {
-      allow read, write: if isAdmin();
+      allow read, write: if isStaff();
+    }
+
+    // The service list is shown to visitors who are not signed in.
+    match /platform_services/{serviceId} {
+      allow read: if true;
+    }
+
+    // Contractors see a client's details through the server, never directly.
+    match /clients/{clientId} {
+      allow read, write: if isSelf(clientId);
+      match /pets/{petId} {
+        allow read, write: if isSelf(clientId);
+      }
+    }
+
+    // Clients see contractors through the server, which hides W-9 links and
+    // payout details.
+    match /contractors/{contractorId} {
+      allow read: if isSelf(contractorId);
+      // Approval, ratings and the payout account are set by the server only.
+      allow create: if isSelf(contractorId)
+        && !request.resource.data.keys().hasAny(['application', 'ratings', 'stripeAccountId']);
+      allow update: if isSelf(contractorId)
+        && !changed().hasAny(['application', 'ratings', 'stripeAccountId',
+          'stripeAccountMode', 'stripeAccountCreatedAt']);
+
+      match /serviceOfferings/{serviceId} {
+        allow read: if signedIn();
+      }
+    }
+
+    // A booking can only be made once both sides have finished setting up.
+    function clientSetUp() {
+      let c = get(/databases/$(database)/documents/clients/$(request.auth.uid)).data;
+      return c.get('name', '') != '' && c.get('email', '') != '' && c.get('phone', '') != ''
+        && c.get('address', '') != '' && c.get('city', '') != '' && c.get('state', '') != ''
+        && c.get('postalCode', '') != '' && c.get('avatar', '') != ''
+        && c.get('pets', []).size() > 0;
+    }
+    function sitterApproved(id) {
+      return get(/databases/$(database)/documents/contractors/$(id)).data.application.status == 'approved';
+    }
+
+    match /bookings/{bookingId} {
+      // Looking up a booking that no longer exists returns "not found".
+      allow get: if signedIn() && resource == null;
+      allow read: if signedIn()
+        && (resource.data.clientId == request.auth.uid
+          || resource.data.contractorId == request.auth.uid);
+
+      allow create: if isSelf(request.resource.data.clientId)
+        && clientSetUp() && sitterApproved(request.resource.data.contractorId)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.paymentStatus == 'pending'
+        && !request.resource.data.keys().hasAny(['clientCompleted', 'contractorCompleted',
+          'contractorCompletedAt', 'review', 'netPayout', 'autoReleased',
+          'completionRemindersSent', 'lastReminderSentAt', 'autoReleaseError']);
+
+      // The client confirms the work was done. Changes to services, dates and money go through the server.
+      allow update: if isSelf(resource.data.clientId)
+        && changed().hasOnly(['clientCompleted', 'updatedAt']);
+
+      // The contractor accepts or cancels. Money and completion fields are closed.
+      allow update: if isSelf(resource.data.contractorId)
+        && changed().hasOnly(['status', 'paymentStatus', 'updatedAt'])
+        && (!changed().hasAny(['status'])
+          || (resource.data.status != 'completed'
+            && request.resource.data.status in ['approved', 'cancelled']))
+        && (!changed().hasAny(['paymentStatus'])
+          || (resource.data.paymentStatus == 'pending'
+            && request.resource.data.paymentStatus == 'cancelled'));
+
+      allow delete: if isSelf(resource.data.clientId) && resource.data.paymentStatus != 'paid';
+    }
+
+    // Written by the server only.
+    match /chats/{chatId} {
+      allow read: if signedIn()
+        && (resource.data.client.userId == request.auth.uid
+          || resource.data.contractor.userId == request.auth.uid);
+
+      match /messages/{messageId} {
+        allow read: if signedIn()
+          && (get(/databases/$(database)/documents/chats/$(chatId)).data.client.userId == request.auth.uid
+            || get(/databases/$(database)/documents/chats/$(chatId)).data.contractor.userId == request.auth.uid);
+      }
+    }
+
+    match /contractorApplications/{applicationId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSelf(request.resource.data.userId)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.get('screeningScore', null) == null
+        && request.resource.data.get('gradedAt', null) == null
+        && request.resource.data.get('gradedByEmail', null) == null;
+    }
+
+    match /coupons/{couponId} {
+      allow read: if signedIn() && resource.data.contractorId == request.auth.uid;
+    }
+
+    match /banned_clients/{userId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid
+        || resource.data.email == request.auth.token.get('clerkEmail', ''));
+    }
+    match /banned_contractors/{userId} {
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid
+        || resource.data.email == request.auth.token.get('clerkEmail', ''));
+    }
+
+    match /admins/{userId} {
+      allow read: if isSelf(userId);
     }
   }
-} 
+}

@@ -63,7 +63,8 @@ function BookingCompletionContent() {
     : '/sign-in'
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-blue-50 px-4 py-16 sm:px-6">
+    <div className="app-felt">
+    <main className="app-page min-h-screen bg-gradient-to-b from-slate-50 via-white to-blue-50 px-4 py-16 sm:px-6">
       <div className="mx-auto flex max-w-xl flex-col rounded-[2rem] border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60 sm:p-10">
         <div className={`inline-flex w-fit rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] ${getToneClasses(copy.tone)}`}>
           Booking update
@@ -93,6 +94,7 @@ function BookingCompletionContent() {
         </div>
       </div>
     </main>
+    </div>
   )
 }
 
@@ -100,11 +102,13 @@ export default function BookingCompletionPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-blue-50 px-4 py-16 sm:px-6">
+        <div className="app-felt">
+    <main className="app-page min-h-screen bg-gradient-to-b from-slate-50 via-white to-blue-50 px-4 py-16 sm:px-6">
           <div className="mx-auto max-w-xl rounded-[2rem] border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60 sm:p-10">
             <p className="text-sm font-medium text-slate-500">Loading booking update...</p>
           </div>
         </main>
+    </div>
       }
     >
       <BookingCompletionContent />

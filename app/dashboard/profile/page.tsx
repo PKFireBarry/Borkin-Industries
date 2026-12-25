@@ -14,6 +14,7 @@ function ProfilePageContent() {
   const { user } = useUser()
   const [profile, setProfile] = useState<any>(null)
   const [loading, setLoading] = useState(true)
+  const [editing, setEditing] = useState(false)
 
   useEffect(() => {
     if (!user) return
@@ -36,8 +37,8 @@ function ProfilePageContent() {
 
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50">
-      <DashboardPageContent className="space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6 lg:pb-12">
-        <DashboardPageHeader
+      <DashboardPageContent className={editing ? 'p-0 sm:p-0 lg:p-0' : 'space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6 lg:pb-12'}>
+        {!editing && <DashboardPageHeader
           variant="summary"
           title="My profile"
           description="Keep your contact, location, and emergency care details current so every booking is easier to review and manage."
@@ -59,10 +60,10 @@ function ProfilePageContent() {
               Edit Profile
             </Button>
           }
-        />
+        />}
 
         <section className="w-full">
-          <ProfileForm initialProfile={profile} isEditing={false} />
+          <ProfileForm initialProfile={profile} isEditing={false} onEditingChange={setEditing} />
         </section>
       </DashboardPageContent>
     </DashboardPageShell>

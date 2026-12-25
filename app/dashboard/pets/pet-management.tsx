@@ -201,7 +201,7 @@ function PetFormModal({
   const StepIcon = animalMeta.Icon
 
   const basicStep = (
-        <div className="h-full rounded-[1.75rem] border border-primary/10 bg-gradient-to-br from-primary/5 via-white to-blue-50 p-4 shadow-sm sm:p-6">
+        <div className="h-full rounded-[1.75rem] border border-primary/10 bg-gradient-to-br from-primary/5 via-white to-blue-50 p-4 shadow-sm sm:p-6 lg:p-4">
           <SectionHeader
             icon={<Camera className="h-4 w-4" />}
             title="Basics"
@@ -214,7 +214,7 @@ function PetFormModal({
             descriptionClassName="mt-1 text-xs text-slate-600"
           />
 
-          <div className="space-y-4.5">
+          <div className="space-y-4.5 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0">
             <div className="rounded-[1.5rem] border border-white/80 bg-white/70 p-3.5">
               <PhotoUpload
                 label="Upload Photo"
@@ -223,12 +223,14 @@ function PetFormModal({
                 onUpload={(url) => onChange('photoUrl', url)}
                 disabled={submitting}
                 enableCropping={true}
+                avatars
                 aspectRatio={1}
                 previewSize="md"
                 quality={0.8}
               />
             </div>
 
+            <div className="space-y-4.5 lg:space-y-3">
             <div className="grid gap-4 md:grid-cols-2">
               <FormField label="Pet Name" htmlFor={`${mode}-name`} required>
                 <Input id={`${mode}-name`} value={value.name} onChange={(e) => onChange('name', e.target.value)} placeholder="Enter your pet's name" className="rounded-2xl border-slate-200 bg-white/90" />
@@ -266,12 +268,13 @@ function PetFormModal({
             <FormField label="Temperament" htmlFor={`${mode}-temperament`}>
               <Textarea id={`${mode}-temperament`} value={value.temperament} onChange={(e) => onChange('temperament', e.target.value)} placeholder="Describe your pet's personality and behavior" rows={3} className="rounded-2xl border-slate-200 bg-white/90" />
             </FormField>
+            </div>
           </div>
         </div>
   )
 
   const careStep = (
-        <div className="h-full rounded-[1.75rem] border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm sm:p-6">
+        <div className="h-full rounded-[1.75rem] border border-emerald-100 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm sm:p-6 lg:p-4">
           <SectionHeader
             icon={<Utensils className="h-4 w-4" />}
             title="Food & Care"
@@ -283,7 +286,7 @@ function PetFormModal({
             descriptionClassName="mt-1 text-xs text-slate-600"
           />
 
-          <div className="space-y-5">
+          <div className="space-y-5 lg:space-y-3">
             <FormField label="Food Type" htmlFor={`${mode}-food`}>
               <Input id={`${mode}-food`} value={value.food} onChange={(e) => onChange('food', e.target.value)} placeholder="Type of food your pet eats" className="rounded-2xl border-slate-200 bg-white/90" />
             </FormField>
@@ -311,7 +314,7 @@ function PetFormModal({
   )
 
   const healthStep = (
-        <div className="h-full rounded-[1.75rem] border border-rose-100 bg-gradient-to-br from-rose-50 to-white p-4 shadow-sm sm:p-6">
+        <div className="h-full rounded-[1.75rem] border border-rose-100 bg-gradient-to-br from-rose-50 to-white p-4 shadow-sm sm:p-6 lg:p-4">
           <SectionHeader
             icon={<ShieldAlert className="h-4 w-4" />}
             title="Health & Notes"
@@ -323,7 +326,7 @@ function PetFormModal({
             descriptionClassName="mt-1 text-xs text-slate-600"
           />
 
-          <div className="space-y-5">
+          <div className="space-y-5 lg:space-y-3">
             <FormField label="Medications" htmlFor={`${mode}-medications`}>
               <Textarea id={`${mode}-medications`} value={value.medications} onChange={(e) => onChange('medications', e.target.value)} placeholder="List any medications your pet takes" rows={3} className="rounded-2xl border-slate-200 bg-white/90" />
             </FormField>
@@ -340,11 +343,11 @@ function PetFormModal({
   )
 
   const confirmStep = (
-      <div className="h-full rounded-[1.75rem] border border-amber-100 bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm sm:p-6">
+      <div className="h-full rounded-[1.75rem] border border-amber-100 bg-gradient-to-br from-amber-50 to-white p-4 shadow-sm sm:p-6 lg:p-4">
         <SectionHeader
           icon={<StepIcon className="h-4 w-4" />}
           title={`Confirm ${mode === 'add' ? 'new pet' : 'pet updates'}`}
-          description="Review everything before you save. This final card prevents accidental submission."
+          description="Check the details, then save."
           iconWrapClassName="bg-amber-100 text-amber-700"
           iconContainerClassName="h-10 w-10"
           align="start"
@@ -416,7 +419,7 @@ function PetFormModal({
             closeAriaLabel="Close pet profile modal"
           />
 
-          <div className="min-h-0 flex-1 overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-hidden lg:flex lg:flex-col">
             <div className="flex h-full min-h-0 flex-col sm:hidden">
               <div className="min-h-0 flex-1 px-4 pb-5 pt-4">
                 <div
@@ -445,25 +448,19 @@ function PetFormModal({
               />
             </div>
 
-            <div className="hidden h-full min-h-0 sm:flex sm:flex-col">
+            <div className="hidden h-full min-h-0 sm:flex sm:flex-col lg:h-auto lg:flex-1">
               <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="space-y-6 p-6">
-                  <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
-                    <div className="space-y-4">
-                      {stepCards.slice(0, 2).map((stepCard, index) => (
-                        <div key={`left-step-${index}`}>{stepCard}</div>
-                      ))}
-                    </div>
-                    <div className="space-y-4">
-                      {stepCards.slice(2).map((stepCard, index) => (
-                        <div key={`right-step-${index}`}>{stepCard}</div>
-                      ))}
-                    </div>
+                <div className="space-y-6 p-6 lg:p-4">
+                  <div className="grid gap-4 lg:grid-cols-4 lg:items-start">
+                    {stepCards.map((stepCard, index) => (
+                      // Desktop shows the fields side by side, so the review card has nothing to add there.
+                      <div key={`step-${index}`} className={cn('[&>*]:!h-auto', index === 0 && 'lg:col-span-2', index === 3 && 'lg:hidden')}>{stepCard}</div>
+                    ))}
                   </div>
                 </div>
               </div>
 
-              <div className="shrink-0 border-t border-slate-200 bg-white/95 p-6">
+              <div className="shrink-0 border-t border-slate-200 bg-white/95 p-6 lg:p-3">
                 {error ? <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</div> : null}
                 <div className="flex flex-col gap-3 sm:flex-row">
                   <Button type="button" variant="outline" size="pill" onClick={() => onOpenChange(false)} className="h-12 flex-1 rounded-2xl border-slate-200 text-base">
@@ -887,7 +884,7 @@ export function PetManagement({ initialPets = [] }: PetManagementProps) {
             <ModalHeader
               eyebrow="Pet profile"
               title="Remove pet"
-              description="This uses the same mobile shell so removal stays consistent with add and edit flows."
+              description="Take this pet off your account."
               titleId="removePetTitle"
               onClose={() => setIsRemoveOpen(false)}
               closeAriaLabel="Close remove pet modal"

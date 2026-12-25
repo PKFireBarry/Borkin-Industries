@@ -178,7 +178,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:max-h-[max(20rem,calc(100vh-17rem))] lg:gap-3 lg:overflow-y-auto">
           {services.map((service) => (
             <Card key={service.id} className="group hover:shadow-md transition-shadow">
               <CardHeader className="pb-3">
@@ -188,6 +188,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="outline" 
                        onClick={() => handleEditClick(service)}
+                       aria-label={`Edit ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Edit className="h-4 w-4" />
@@ -195,6 +196,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="destructive" 
                        onClick={() => handleDeleteClick(service)}
+                       aria-label={`Delete ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Trash2 className="h-4 w-4" />
@@ -224,6 +226,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="outline" 
                        onClick={() => handleEditClick(service)}
+                       aria-label={`Edit ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Edit className="h-4 w-4" />
@@ -231,6 +234,7 @@ export default function AdminServicesClient({ initialServices }: AdminServicesCl
                      <Button 
                        variant="destructive" 
                        onClick={() => handleDeleteClick(service)}
+                       aria-label={`Delete ${service.name}`}
                        className="h-8 w-8 p-0"
                      >
                        <Trash2 className="h-4 w-4" />

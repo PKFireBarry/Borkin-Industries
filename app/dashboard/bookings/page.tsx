@@ -20,6 +20,7 @@ function BookingsPageContent() {
   const { user } = useUser()
   const searchParams = useSearchParams()
   const [bookings, setBookings] = useState<any[]>([])
+  const [bookingCount, setBookingCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [isNewBookingOpen, setIsNewBookingOpen] = useState(false)
   const [activeTab, setActiveTab] = useState('all')
@@ -71,7 +72,7 @@ function BookingsPageContent() {
 
   return (
     <DashboardPageShell>
-      <DashboardPageContent className="space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6">
+      <DashboardPageContent className="space-y-4 pb-8 pt-4 sm:space-y-6 sm:pb-10 sm:pt-6 lg:pb-0">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4 sm:space-y-6">
           <DashboardPageHeader
             variant="summary"
@@ -101,7 +102,7 @@ function BookingsPageContent() {
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-xs text-slate-500 sm:text-sm">
                   <div className="h-2 w-2 rounded-full bg-green-400 animate-pulse" />
-                  <span>{bookings.length} total</span>
+                  <span>{bookingCount ?? bookings.length} total</span>
                 </div>
                 <TabsList className="grid h-11 w-full grid-cols-5 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm sm:h-12">
                   <TabsTrigger
@@ -144,6 +145,7 @@ function BookingsPageContent() {
             initialBookingId={initialBookingId}
             emailAction={emailAction}
             activeTab={activeTab as 'all' | 'pending' | 'approved' | 'completed' | 'cancelled'}
+            onCountChange={setBookingCount}
           />
         </Tabs>
       </DashboardPageContent>
@@ -156,7 +158,7 @@ function BookingsPageContent() {
             <DialogDescription id="newBookingDescription" className="sr-only">
               Create a new booking request for pet care services.
             </DialogDescription>
-            <div className="h-full min-h-0">
+            <div className="flex h-full min-h-0 flex-col">
               <BookingRequestForm 
                 onSuccess={handleNewBookingSuccess}
                 onClose={() => setIsNewBookingOpen(false)}

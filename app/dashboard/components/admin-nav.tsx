@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { isUserAdmin } from '@/lib/firebase/admin'
+import { useFirebaseReady } from '@/components/firebase-session'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -12,6 +13,7 @@ export function AdminNav() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const pathname = usePathname()
+  const ready = useFirebaseReady()
 
   useEffect(() => {
     async function checkAdminStatus() {
@@ -32,8 +34,8 @@ export function AdminNav() {
       }
     }
 
-    checkAdminStatus()
-  }, [user])
+    if (ready) checkAdminStatus()
+  }, [user, ready])
 
   if (isLoading || !isAdmin) {
     return null

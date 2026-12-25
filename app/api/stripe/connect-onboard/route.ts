@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { ownsAccount } from '@/lib/auth/stripe-ownership'
 import Stripe from 'stripe'
 import { getAuth } from '@clerk/nextjs/server'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
 import { db } from '@/firebase'
 import { getBaseAppUrl, isStripeTestMode } from '@/lib/utils'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 
 export async function POST(req: NextRequest) {
+  await ensureServerSession()
   const { userId } = getAuth(req)
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
@@ -33,11 +36,17 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // An onboarding link can change bank details, so check whose account it is.
+  if (stripeAccountId && !(await ownsAccount(stripe, userId, stripeAccountId))) {
+    return NextResponse.json({ error: 'This payout account could not be verified' }, { status: 403 })
+  }
+
   // 3. Create a new Stripe Connect account if needed
   if (!stripeAccountId) {
     const account = await stripe.accounts.create({
       type: 'express',
       email: contractorSnap.data()?.email,
+      metadata: { clerkUserId: userId },
     })
     stripeAccountId = account.id
     

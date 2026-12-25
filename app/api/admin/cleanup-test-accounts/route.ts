@@ -3,8 +3,10 @@ import { currentUser } from '@clerk/nextjs/server'
 import { collection, getDocs, updateDoc, doc } from 'firebase/firestore'
 import { db } from '@/firebase'
 import { isStripeTestMode } from '@/lib/utils'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function POST(_req: NextRequest) {
+  await ensureServerSession()
   try {
     const user = await currentUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

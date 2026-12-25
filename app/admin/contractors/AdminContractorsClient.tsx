@@ -1,4 +1,5 @@
 'use client'
+import { sitterEarnings } from '@/lib/booking/earnings'
 import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -32,6 +33,11 @@ interface Booking {
   id: string
   contractorId: string
   paymentAmount?: number
+  paymentStatus?: string
+  netPayout?: number
+  baseServiceAmount?: number
+  platformFee?: number
+  stripeFee?: number
   // ...other fields
 }
 
@@ -75,7 +81,10 @@ export default function AdminContractorsClient({ contractors, bookings }: Props)
 
   function getSummary(contractorId: string) {
     const theirBookings = bookings.filter(b => b.contractorId === contractorId)
-    const totalPayout = theirBookings.reduce((sum, b) => sum + (b.paymentAmount || 0), 0)
+    // Only what has actually been paid, and only the sitter's share of it.
+    const totalPayout = theirBookings
+      .filter(b => b.paymentStatus === 'paid')
+      .reduce((sum, b) => sum + sitterEarnings(b), 0)
     return {
       totalPayout,
       numBookings: theirBookings.length,
@@ -238,7 +247,7 @@ export default function AdminContractorsClient({ contractors, bookings }: Props)
                         <TableHead>Name</TableHead>
                         <TableHead>Email</TableHead>
                         <TableHead>Phone</TableHead>
-                        <TableHead>Total Payout</TableHead>
+                        <TableHead>Paid to sitter</TableHead>
                         <TableHead>Bookings</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                       </TableRow>

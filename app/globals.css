@@ -1,5 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./felt.css" layer(components);
+@import "./app-felt.css";
+
+/* The design docs quote example class names; keep Tailwind from compiling them. */
+@source not "../docs";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -25,6 +30,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -41,6 +47,32 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --color-borkin-paper: var(--borkin-paper);
+  --color-borkin-paper-deep: var(--borkin-paper-deep);
+  --color-borkin-white: var(--borkin-white);
+  --color-borkin-ink: var(--borkin-ink);
+  --color-borkin-ink-soft: var(--borkin-ink-soft);
+  --color-borkin-sky: var(--borkin-sky);
+  --color-borkin-sky-wash: var(--borkin-sky-wash);
+  --color-borkin-sky-deep: var(--borkin-sky-deep);
+  --color-borkin-grass: var(--borkin-grass);
+  --color-borkin-grass-deep: var(--borkin-grass-deep);
+  --color-borkin-sun: var(--borkin-sun);
+  --color-borkin-coral: var(--borkin-coral);
+  --color-borkin-grass-wash: var(--borkin-grass-wash);
+  --color-borkin-sun-wash: var(--borkin-sun-wash);
+  --color-borkin-coral-wash: var(--borkin-coral-wash);
+  --font-home-display: var(--home-font-display);
+  --font-home-body: var(--home-font-body);
+  --font-home-accent: var(--home-font-accent);
+  --radius-home-compact: var(--home-radius-compact);
+  --radius-home-soft: var(--home-radius-soft);
+  --radius-home-organic: var(--home-radius-organic);
+  --shadow-home-soft: var(--home-shadow-soft);
+  --shadow-home-offset: var(--home-shadow-offset);
+  --shadow-home-offset-xs: var(--home-shadow-offset-xs);
+  --shadow-home-offset-sm: var(--home-shadow-offset-sm);
+  --breakpoint-3xl: 120rem;
 }
 
 :root {
@@ -60,6 +92,7 @@
   --accent: oklch(0.968 0.007 247.896);
   --accent-foreground: oklch(0.208 0.042 265.755);
   --destructive: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.929 0.013 255.508);
   --input: oklch(0.929 0.013 255.508);
   --ring: oklch(0.704 0.04 256.788);
@@ -94,6 +127,7 @@
   --accent: oklch(0.279 0.041 260.031);
   --accent-foreground: oklch(0.984 0.003 247.858);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.551 0.027 264.364);
@@ -129,8 +163,94 @@
     --home-font-display: var(--font-home-display), var(--font-geist-sans), sans-serif;
     --home-font-accent: var(--font-home-accent), var(--font-geist-sans), sans-serif;
     --home-font-body: var(--font-home-body), var(--font-geist-sans), sans-serif;
-    --home-desktop-text-scale: 1;
+    --borkin-paper: #fff9e9;
+    --borkin-paper-deep: #f3e8c8;
+    --borkin-white: #fffef8;
+    --borkin-ink: #17324d;
+    --borkin-ink-soft: #496279;
+    --borkin-sky: #a9dcf4;
+    --borkin-sky-wash: #dff1f7;
+    --borkin-sky-deep: #438bb2;
+    --borkin-grass: #a8d879;
+    --borkin-grass-deep: #397651;
+    --borkin-sun: #f7cf62;
+    --borkin-coral: #ef7f74;
+    --borkin-grass-wash: #eef6e3;
+    --borkin-sun-wash: #fcedb3;
+    --borkin-coral-wash: #f9dfd9;
+    --home-content-max: 80rem;
+    --home-copy-max: 44rem;
+    --home-gutter: clamp(1rem, 3vw, 2rem);
+    --home-section-space: clamp(5rem, 7vw, 7rem);
+    --home-gap-standard: 1.5rem;
+    --home-gap-composition: clamp(2.5rem, 5vw, 5rem);
+    --home-text-display: clamp(3rem, 7vw, 5.75rem);
+    --home-text-heading: clamp(2rem, 4.5vw, 3.75rem);
+    --home-text-lead: clamp(1.125rem, 2vw, 1.375rem);
+    --home-text-body: 1rem;
+    --home-text-small: 0.875rem;
+    --home-radius-compact: 0.875rem;
+    --home-radius-soft: 1.5rem;
+    --home-radius-organic: 2rem;
+    --home-stroke-hairline: 1px;
+    --home-stroke-standard: 2px;
+    --home-stroke-emphasis: 3px;
+    --home-shadow-soft: 0 1.25rem 3rem -1.75rem rgba(23, 50, 77, 0.28);
+    --home-shadow-offset: 0.5rem 0.625rem 0 var(--borkin-ink);
+    --home-shadow-offset-xs: 3px 4px 0 var(--borkin-ink);
+    --home-shadow-offset-sm: 5px 6px 0 var(--borkin-ink);
+    --home-motion-fast: 180ms;
+    --home-motion-standard: 300ms;
+    --home-motion-reveal: 650ms;
+    --home-motion-edge: 22s;
     font-family: var(--home-font-body);
+  }
+
+  .home-section-inner {
+    width: 100%;
+    max-width: var(--home-content-max);
+    margin-inline: auto;
+    padding-inline: var(--home-gutter);
+    padding-block: var(--home-section-space);
+  }
+
+  .home-section-heading {
+    max-width: 14ch;
+    font-family: var(--home-font-display);
+    font-size: var(--home-text-display);
+    font-weight: 700;
+    letter-spacing: 0.018em;
+    line-height: 0.94;
+    text-wrap: balance;
+  }
+
+  .home-copy-measure {
+    max-width: var(--home-copy-max);
+  }
+
+  .home-focus-ring:focus-visible {
+    outline: 3px solid var(--borkin-sun);
+    outline-offset: 4px;
+  }
+
+  .home-interactive-lift {
+    --home-press-shadow-color: var(--borkin-ink);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      transform var(--home-motion-fast) ease,
+      box-shadow var(--home-motion-fast) ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .home-interactive-lift:hover {
+      transform: translateY(-0.25rem);
+    }
+  }
+
+  .home-interactive-lift:active {
+    transform: translate(0.125rem, 0.1875rem);
+    box-shadow: 0.1875rem 0.1875rem 0 var(--home-press-shadow-color);
   }
 
   .home-font-theme h1,
@@ -152,7 +272,10 @@
     line-height: 1.55;
   }
 
-  .home-font-theme button,
+  .home-font-theme button {
+    font-family: var(--home-font-body);
+  }
+
   .home-font-theme [data-home-accent='true'] {
     font-family: var(--home-font-accent);
     letter-spacing: 0.01em;
@@ -162,13 +285,9 @@
     font-family: var(--home-font-body);
   }
 
-  @media (min-width: 1024px) {
+  @media (min-width: 1920px) {
     .home-font-theme {
-      --home-desktop-text-scale: 1.1;
-    }
-
-    .home-font-theme :where(p, li, small, a, button, input, textarea, label) {
-      font-size: calc(1em * var(--home-desktop-text-scale));
+      --home-content-max: 90rem;
     }
   }
 
@@ -178,5 +297,63 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+
+  @keyframes home-wave-drift {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-1200px);
+    }
+  }
+
+  .home-wave-drift {
+    transform-box: view-box;
+    will-change: transform;
+    animation: home-wave-drift var(--home-motion-edge) linear infinite;
+    animation-play-state: paused;
+  }
+
+  [data-wave-visible='true'] .home-wave-drift {
+    animation-play-state: running;
+  }
+
+  @keyframes home-rail-nudge {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    40% {
+      transform: translateX(-0.75rem);
+    }
+  }
+
+  [data-rail-nudge='true'] > li {
+    animation: home-rail-nudge 900ms cubic-bezier(0.22, 1, 0.36, 1) 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-interactive-lift {
+      transition: none;
+    }
+
+    .home-interactive-lift:hover {
+      transform: none;
+    }
+
+    .home-interactive-lift:active {
+      transform: none;
+      box-shadow: 0.1875rem 0.1875rem 0 var(--home-press-shadow-color);
+    }
+
+    .home-wave-drift {
+      animation: none;
+      transform: none;
+    }
+
+    [data-rail-nudge='true'] > li {
+      animation: none;
+    }
   }
 }

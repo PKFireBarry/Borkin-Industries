@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { currentUser } from '@clerk/nextjs/server'
 import Stripe from 'stripe'
+import { ownsCustomer } from '@/lib/auth/stripe-ownership'
 import { getClientProfile, updateClientProfile } from '@/lib/firebase/client'
 import { getBaseAppUrl, isStripeTestMode } from '@/lib/utils'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(_req: NextRequest) {
+  await ensureServerSession()
   try {
     const user = await currentUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -51,6 +54,11 @@ export async function POST(_req: NextRequest) {
       })
       
       console.log(`Created new Stripe customer ${customerId} in ${currentIsTestMode ? 'test' : 'live'} mode`)
+    }
+
+    // The billing portal shows and changes saved cards, so check whose it is.
+    if (!(await ownsCustomer(stripe, user.id, customerId))) {
+      return NextResponse.json({ error: 'This billing account could not be verified' }, { status: 403 })
     }
 
     // Construct the return URL with proper scheme

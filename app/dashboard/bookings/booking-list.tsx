@@ -1,8 +1,10 @@
+import { AutoReleaseNote } from '@/components/auto-release-note'
+import { OpensAtStart } from '@/components/opens-at-start'
 import type { Booking } from '@/types/booking'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
-import { removeBooking, getBookingsForClient, setClientCompleted, saveBookingReview, updateBookingServices } from '@/lib/firebase/bookings'
+import { removeBooking, getBookingsForClient, setClientCompleted, saveBookingReview, updateBookingServices, quoteBookingUpdate } from '@/lib/firebase/bookings'
 
 import { useUser } from '@clerk/nextjs'
 import { getAllContractors, getContractorServiceOfferings, getContractorProfile } from '@/lib/firebase/contractors'
@@ -32,7 +34,10 @@ import { ModalShell } from '../components/modal-shell'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { StatusBadge as DashboardStatusBadge } from '../components/status-badge'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
-import { cn } from '@/lib/utils'
+import { cn, formatClockTime } from '@/lib/utils'
+import { allNightly, bookingDays, calendarDay, durationText, isOvernightName, rateSuffix, rateText, serviceTotal, withUnit } from '@/lib/booking/pricing'
+import { googleDates, localDay, today } from '@/lib/booking/calendar'
+import { visitHasStarted, visitStart } from '@/lib/booking/visit-start'
 
 interface BookingListProps {
   bookings: Booking[]
@@ -40,6 +45,8 @@ interface BookingListProps {
   initialBookingId?: string | null
   emailAction?: string | null
   activeTab: BookingTab
+  /** Tells the page how many bookings are left after one is removed. */
+  onCountChange?: (count: number) => void
 }
 
 // Local type for payment methods
@@ -78,51 +85,23 @@ const DEFAULT_DESKTOP_PAGINATION_HEIGHT = 88
 const DESKTOP_BOOKINGS_BOTTOM_BUFFER = 24
 const DESKTOP_BOOKINGS_FIT_SAFETY_BUFFER = 16
 
-// Helper to recalc total
+// Helper to recalc total: what the server would charge for these services now
 function calcEditTotal(services: any[], numDays: number) {
-  let total = 0
-  services.forEach(service => {
-    if (service.paymentType === 'one_time') {
-      total += service.price
-    } else {
-      total += service.price * numDays
-    }
-  })
-  return total
+  return serviceTotal(services.map(withUnit), numDays)
 }
 
 // Helper to check if booking can be edited (48-hour restriction for approved bookings)
 function canEditBookingDates(booking: ExtendedBooking): boolean {
   if (booking.status !== 'approved') return true
-  const bookingStartDate = new Date(booking.startDate)
+  const bookingStartDate = visitStart(booking)
+  if (!bookingStartDate) return true
   const now = new Date()
   const hoursUntilBooking = (bookingStartDate.getTime() - now.getTime()) / (1000 * 60 * 60)
   return hoursUntilBooking >= 48
 }
 
-function normalizeDateOnly(dateValue?: string | null) {
-  if (!dateValue) return null
-
-  const match = dateValue.match(/^\d{4}-\d{2}-\d{2}/)
-  if (match) return match[0]
-
-  const parsed = new Date(dateValue)
-  if (Number.isNaN(parsed.getTime())) return null
-
-  return parsed.toISOString().split('T')[0]
-}
-
 function getBookingSortTimestamp(dateValue?: string | null) {
-  const normalizedDate = normalizeDateOnly(dateValue)
-  if (normalizedDate) {
-    const [year, month, day] = normalizedDate.split('-').map(Number)
-    return new Date(year, month - 1, day).getTime()
-  }
-
-  if (!dateValue) return 0
-
-  const parsed = new Date(dateValue)
-  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime()
+  return localDay(dateValue)?.getTime() ?? 0
 }
 
 function getUpcomingBookingTimestamp(booking: ExtendedBooking) {
@@ -134,13 +113,12 @@ function getHistoricalBookingTimestamp(booking: ExtendedBooking) {
 }
 
 function getAllBookingsPriority(booking: ExtendedBooking) {
-  const needsClientCompletion =
+  const needsPaymentRelease =
     booking.status === 'approved' &&
     booking.paymentStatus === 'pending' &&
-    booking.contractorCompleted === true &&
-    booking.clientCompleted !== true
+    booking.contractorCompleted === true
 
-  if (needsClientCompletion) return 0
+  if (needsPaymentRelease) return 0
   if (booking.status === 'pending') return 1
   if (booking.status === 'approved') return 2
   if (booking.status === 'completed') return 3
@@ -149,21 +127,7 @@ function getAllBookingsPriority(booking: ExtendedBooking) {
   return 5
 }
 
-// Update getGoogleCalendarUrl to use robust local date parsing
 function getGoogleCalendarUrl(booking: ExtendedBooking, contractorName: string, petNames: string[]): string {
-  function parseLocalDate(dateStr?: string) {
-    if (!dateStr) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-      const [datePart] = dateStr.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    return new Date(dateStr);
-  }
   const title = `Pet Care for ${petNames.join(', ') || 'your pet'} with ${contractorName}`;
   const description = [
     `Contractor: ${contractorName}`,
@@ -171,25 +135,12 @@ function getGoogleCalendarUrl(booking: ExtendedBooking, contractorName: string, 
     booking.services && booking.services.length > 0 ? `Services: ${booking.services.map(s => s.name || s.serviceId).join(', ')}` : '',
     `Booking ID: ${booking.id}`,
   ].filter(Boolean).join('\n');
-  const startDate = parseLocalDate(booking.startDate);
-  const endDate = parseLocalDate(booking.endDate);
-  let startTime = booking.time?.startTime;
-  let endTime = booking.time?.endTime;
-  if (!startTime) startTime = '09:00';
-  if (!endTime) endTime = '17:00';
-  function toGoogleDate(date: Date, time: string) {
-    const [h, m] = time.split(':');
-    const d = new Date(date);
-    d.setHours(Number(h), Number(m), 0, 0);
-    return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-  }
-  const start = startDate ? toGoogleDate(startDate, startTime) : '';
-  const end = endDate ? toGoogleDate(endDate, endTime) : '';
   const url = new URL('https://calendar.google.com/calendar/render');
   url.searchParams.set('action', 'TEMPLATE');
   url.searchParams.set('text', title);
   url.searchParams.set('details', description);
-  if (start && end) url.searchParams.set('dates', `${start}/${end}`);
+  const dates = googleDates(booking);
+  if (dates) url.searchParams.set('dates', dates);
   return url.toString();
 }
 
@@ -259,7 +210,7 @@ function PaymentReauthForm({ clientSecret, onSuccess, onError }: { clientSecret:
   );
 }
 
-export function BookingList({ bookings: initialBookings, onNewBooking, initialBookingId, emailAction, activeTab }: BookingListProps) {
+export function BookingList({ bookings: initialBookings, onNewBooking, initialBookingId, emailAction, activeTab, onCountChange }: BookingListProps) {
   const { user } = useUser()
   const [bookings, setBookings] = useState<ExtendedBooking[]>(initialBookings as ExtendedBooking[])
   const [activeDesktopPage, setActiveDesktopPage] = useState(1)
@@ -291,6 +242,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   const [editEndTime, setEditEndTime] = useState<string | null>(null)
   const [editNumDays, setEditNumDays] = useState<number>(1)
   const [editTotal, setEditTotal] = useState<number>(0)
+  // What the card would be charged after the edit, as the server works it out.
+  const [editQuote, setEditQuote] = useState<Awaited<ReturnType<typeof quoteBookingUpdate>> | null>(null)
+  const [editQuoteError, setEditQuoteError] = useState<string | null>(null)
   const [platformServices, setPlatformServices] = useState<PlatformService[]>([])
 
   // Coupon state for edit services modal
@@ -318,6 +272,11 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   useEffect(() => {
     setBookings(initialBookings as ExtendedBooking[])
   }, [initialBookings])
+
+  useEffect(() => {
+    onCountChange?.(bookings.length)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookings.length])
 
   useEffect(() => {
     if (!emailAction || handledEmailAction === emailAction) return
@@ -511,13 +470,13 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   const editModalBookingId = editServicesModal.booking?.id
   useEffect(() => {
     if (editServicesModal.open && editServicesModal.booking) {
-      setEditStartDate(normalizeDateOnly(editServicesModal.booking.startDate))
-      setEditEndDate(normalizeDateOnly(editServicesModal.booking.endDate))
+      setEditStartDate(calendarDay(editServicesModal.booking.startDate) || null)
+      setEditEndDate(calendarDay(editServicesModal.booking.endDate) || null)
       setEditEndTime(editServicesModal.booking.time?.endTime || '17:00')
       setEditNumDays(editServicesModal.booking.numberOfDays || 1)
 
       // Calculate original total and set it
-      const originalTotal = calcEditTotal(editServicesModal.booking.services, editServicesModal.booking.numberOfDays || 1)
+      const originalTotal = serviceTotal(editServicesModal.booking.services, editServicesModal.booking.numberOfDays || 1)
       setEditTotal(originalTotal)
       setEditOriginalPrice(originalTotal / 100) // Convert to dollars
 
@@ -580,15 +539,31 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   // Recalc numDays and total when end date/time or services change
   useEffect(() => {
     if (!editStartDate || !editEndDate) return
-    const start = new Date(editStartDate)
-    const end = new Date(editEndDate)
-    start.setUTCHours(0, 0, 0, 0)
-    end.setUTCHours(0, 0, 0, 0)
-    const diff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1
-    const numDays = diff > 0 ? diff : 1
+    const numDays = bookingDays(editStartDate, editEndDate) || 1
     setEditNumDays(numDays)
     setEditTotal(calcEditTotal(editServices, numDays))
   }, [editStartDate, editEndDate, editEndTime, editServices])
+
+  useEffect(() => {
+    const booking = editServicesModal.booking
+    setEditQuote(null)
+    setEditQuoteError(null)
+    if (!editServicesModal.open || !booking || !editStartDate || !editEndDate || !editServices.length) return
+    let current = true
+    const timer = setTimeout(() => {
+      quoteBookingUpdate({
+        bookingId: booking.id,
+        newServices: editServices,
+        newStartDate: editStartDate,
+        newEndDate: editEndDate,
+        couponCode: editAppliedCoupon ? editAppliedCoupon.code : null,
+      })
+        .then((quote) => { if (current) setEditQuote(quote) })
+        .catch((error) => { if (current) setEditQuoteError(error instanceof Error ? error.message : 'Could not work out the new price.') })
+    }, 300)
+    return () => { current = false; clearTimeout(timer) }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editServicesModal.open, editModalBookingId, editStartDate, editEndDate, editServices, editAppliedCoupon?.code])
 
   useEffect(() => {
     async function fetchPlatformServices() {
@@ -724,50 +699,6 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
         }
         if (data.status !== 'canceled') {
           throw new Error(`Stripe PaymentIntent not canceled. Status: ${data.status}`)
-        }
-      }
-
-      // Send contractor notification for approved/completed bookings
-      if (booking.status === 'approved' || booking.status === 'completed') {
-        try {
-          const response = await fetch('/api/notifications/client-cancelled-booking', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              booking: {
-                id: booking.id,
-                clientId: booking.clientId,
-                contractorId: booking.contractorId,
-                services: booking.services,
-                startDate: booking.startDate,
-                endDate: booking.endDate,
-                paymentAmount: booking.paymentAmount || 0,
-                status: 'cancelled',
-                paymentStatus: booking.paymentStatus,
-                petIds: booking.petIds,
-                numberOfDays: booking.numberOfDays,
-                platformFee: booking.platformFee,
-                stripeFee: booking.stripeFee,
-                netPayout: booking.netPayout,
-                paymentIntentId: booking.paymentIntentId,
-                createdAt: booking.createdAt,
-                updatedAt: new Date().toISOString(),
-                contractorName: booking.contractorName,
-                contractorPhone: booking.contractorPhone,
-                time: booking.time
-              }
-            })
-          })
-
-          if (response.ok) {
-            console.log('Contractor notification sent successfully for client cancellation')
-          } else {
-            const errorText = await response.text()
-            console.error('Failed to send contractor notification for client cancellation:', response.status, errorText)
-          }
-        } catch (emailError) {
-          console.error('Error sending contractor notification for client cancellation:', emailError)
-          // Don't throw - we don't want email failures to break the cancellation process
         }
       }
 
@@ -991,7 +922,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
         0,
         sectionHeight - desktopPaginationHeight - DESKTOP_BOOKINGS_FIT_SAFETY_BUFFER
       )
-      const nextPageSize = Math.max(1, Math.floor((availableHeight + gridGap) / (firstCardHeight + gridGap)))
+      // Cards sit side by side on a wide screen, so a page holds whole rows of them.
+      const columns = computedGridStyles?.gridTemplateColumns.split(' ').filter(Boolean).length || 1
+      const nextPageSize = columns * Math.max(1, Math.floor((availableHeight + gridGap) / (firstCardHeight + gridGap)))
 
       setDesktopBookingsPerPage((previousPageSize) => (previousPageSize === nextPageSize ? previousPageSize : nextPageSize))
     }
@@ -1013,50 +946,15 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
   // Refactored date/time display helper
   function getBookingDateTimeRange(b: ExtendedBooking) {
-    function parseLocalDate(dateStr?: string) {
-      if (!dateStr) return null;
-      // If format is YYYY-MM-DD, treat as local date
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-        const [y, m, d] = dateStr.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      }
-      // If ISO string, extract date part and treat as local
-      if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-        const [datePart] = dateStr.split('T');
-        const [y, m, d] = datePart.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      }
-      return new Date(dateStr);
-    }
-    const start = parseLocalDate(b.startDate);
-    const end = parseLocalDate(b.endDate);
+    const start = localDay(b.startDate);
+    const end = localDay(b.endDate);
     const startTime = b.time?.startTime;
     const endTime = b.time?.endTime;
     if (!start || !end) return '';
-    const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + startTime : ''}`;
-    const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + endTime : ''}`;
+    const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + formatClockTime(startTime) : ''}`;
+    const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + formatClockTime(endTime) : ''}`;
     return `${startStr} — ${endStr}`;
   }
-
-  // Helper function to format service price
-  const formatServicePrice = (service: { price: number; paymentType: 'one_time' | 'daily' }, numberOfDays: number = 1) => {
-    if (!service || typeof service.price === 'undefined') return '';
-
-    const priceInDollars = service.price / 100;
-
-    if (service.paymentType === 'one_time') {
-      return `$${priceInDollars.toFixed(2)}`;
-    }
-    // For 'daily' or 'per_day' types
-    const dailyRateInDollars = priceInDollars;
-    const totalPriceInDollars = dailyRateInDollars * (numberOfDays > 0 ? numberOfDays : 1);
-
-    if (numberOfDays > 0) {
-      return `$${dailyRateInDollars.toFixed(2)}/day × ${numberOfDays} day${numberOfDays !== 1 ? 's' : ''} = $${totalPriceInDollars.toFixed(2)}`;
-    }
-    // If numberOfDays is not applicable or 0, just show base rate
-    return `$${dailyRateInDollars.toFixed(2)}${service.paymentType === 'daily' ? '/day' : ''}`;
-  };
 
   // Helper to convert price to dollars (assume all values are in dollars, never cents)
   const formatAmount = (amount: number) => {
@@ -1133,8 +1031,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
     const servicesChanged = editServicesModal.booking.status === 'pending' &&
       JSON.stringify(previousServices) !== JSON.stringify(editServices)
-    const datesChanged = editStartDate !== previousStartDate ||
-      editEndDate !== previousEndDate ||
+    const datesChanged = editStartDate !== calendarDay(previousStartDate) ||
+      editEndDate !== calendarDay(previousEndDate) ||
       editEndTime !== previousEndTime
 
     const shouldSendNotification = servicesChanged || datesChanged
@@ -1143,16 +1041,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
       const updated = await updateBookingServices({
         bookingId: editServicesModal.booking.id,
         newServices: editServices,
-        userId: user.id,
         newStartDate: editStartDate,
         newEndDate: editEndDate,
         newEndTime: editEndTime,
-        // Add coupon information if present
-        ...(editAppliedCoupon && editOriginalPrice && {
-          couponCode: editAppliedCoupon.code,
-          couponDiscount: editOriginalPrice - (editTotal / 100),
-          originalPrice: editOriginalPrice
-        })
+        couponCode: editAppliedCoupon ? editAppliedCoupon.code : null,
       })
 
       // Send notification if services or dates were changed
@@ -1290,14 +1182,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
               ) : (
                 <div
                   ref={isActiveDesktopTab ? activeTabGridRef : null}
-                  className={cn('grid gap-3 sm:gap-4', isActiveDesktopTab && 'lg:flex-none lg:auto-rows-min lg:content-start')}
+                  className={cn('grid gap-3 sm:gap-4 lg:grid-cols-2', isActiveDesktopTab && 'lg:flex-none lg:auto-rows-min lg:content-start')}
                 >
                   {visibleBookingsForTab.map((b, index) => {
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-                    const bookingDate = new Date(b.startDate);
-                    bookingDate.setHours(0, 0, 0, 0);
-                    const canEditServices = (b.status === 'approved' && canEditBookingDates(b)) || (b.status === 'pending' && bookingDate >= today);
+                    const canEditServices = (b.status === 'approved' && canEditBookingDates(b)) || (b.status === 'pending' && calendarDay(b.startDate) >= today());
                     const canMessage = bookingMessageEligibility[b.id] === true;
 
                     return (
@@ -1387,6 +1275,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             </div>
                           )}
 
+                          {b.status === 'approved' && b.paymentStatus === 'pending' && b.contractorCompleted && (
+                            <AutoReleaseNote reader="owner" doneVisit={b} className="mb-3" />
+                          )}
+
                           {/* Action Buttons */}
                           <div className="flex flex-wrap gap-2.5">
                             <Button
@@ -1434,10 +1326,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </Button>
                             )}
 
-                            {b.status === 'approved' && b.paymentStatus === 'pending' && !b.clientCompleted && (
+                            {b.status === 'approved' && b.paymentStatus === 'pending' && !b.clientCompleted && !b.contractorCompleted && (
                               <Button
                                 onClick={() => handleClientComplete(b.id)}
-                                disabled={isPending}
+                                disabled={isPending || !visitHasStarted(b)}
                                 size="pillSm"
                                 className="min-w-[8rem] flex-1 text-xs font-medium sm:flex-none sm:text-sm disabled:opacity-50"
                               >
@@ -1451,7 +1343,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </div>
                             )}
 
-                            {b.status === 'approved' && b.paymentStatus === 'pending' && b.clientCompleted && b.contractorCompleted && (
+                            {/* Once the sitter is done, one press confirms the visit and pays, so no payment is left waiting. */}
+                            {b.status === 'approved' && b.paymentStatus === 'pending' && b.contractorCompleted && (
                               <Button
                                 onClick={() => setPaymentConfirmModal({ open: true, booking: b })}
                                 disabled={isPending}
@@ -1472,6 +1365,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </Button>
                             )}
                           </div>
+
+                          {b.status === 'approved' && b.paymentStatus === 'pending' && !b.clientCompleted && !b.contractorCompleted && (
+                            <OpensAtStart booking={b} className="sm:text-left" />
+                          )}
 
                           {releasePaymentError && (
                             <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3">
@@ -1561,7 +1458,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
               closeAriaLabel="Close cancel booking modal"
               className="px-0 pb-4 pt-0 sm:px-0"
             />
-            <div className="mx-auto mb-4 mt-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 sm:h-16 sm:w-16">
+            <div className="mx-auto mb-4 mt-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 sm:h-16 sm:w-16 lg:my-2 lg:h-12 lg:w-12">
               <svg className="h-6 w-6 text-red-600 sm:h-8 sm:w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
               </svg>
@@ -1657,8 +1554,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
             return (
               <div className="flex h-full min-h-0 flex-col">
-                <div className="booking-detail-scroll flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6" ref={detailScrollRef} onTouchStart={handleDetailTouchStart} onTouchMove={handleDetailTouchMove} onTouchEnd={handleDetailTouchEnd}>
-                  <section className="space-y-4 sm:space-y-6">
+                <div className="booking-detail-scroll flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:p-4" ref={detailScrollRef} onTouchStart={handleDetailTouchStart} onTouchMove={handleDetailTouchMove} onTouchEnd={handleDetailTouchEnd}>
+                  <section className="space-y-4 sm:space-y-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:space-y-0">
                     <div className="sm:hidden">
                       <div className="flex items-start justify-between gap-3 rounded-[1.5rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-3.5 shadow-sm">
                         <div className="min-w-0">
@@ -1696,12 +1593,17 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-6 shadow-sm sm:block">
+                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/70 p-6 shadow-sm sm:block lg:col-span-3 lg:px-5 lg:py-3">
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-700">Booking details</p>
                           <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{getServiceNames(detailBooking)}</h2>
-                          <p className="mt-2 text-sm text-slate-600">Complete information about your booking</p>
+                          <p className="mt-2 text-sm text-slate-600 lg:hidden">Complete information about your booking</p>
+                          <div className="mt-2 hidden flex-wrap items-center gap-3 lg:flex">
+                            <DashboardStatusBadge status={detailBooking.status} />
+                            <span className="text-sm font-medium capitalize text-slate-600">Payment: {detailBooking.paymentStatus}</span>
+                            <span className="text-sm text-slate-500">Booking #{detailBooking.id.slice(-8)}</span>
+                          </div>
                         </div>
                         <button
                           type="button"
@@ -1714,8 +1616,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 0 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm sm:p-5">
+                    <div className={cn(detailStep !== 0 && 'hidden sm:block', 'lg:hidden')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm sm:p-5 lg:p-4">
                         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                           <div className="flex items-center gap-4">
                             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white shadow-sm sm:h-11 sm:w-11">
@@ -1738,9 +1640,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 1 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 1 && 'hidden sm:block', 'lg:col-start-1 lg:row-start-2')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 sm:h-10 sm:w-10">
                             <Clock className="h-4.5 w-4.5 text-blue-600 sm:h-5 sm:w-5" />
                           </div>
@@ -1753,15 +1655,15 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                           <div>
                             <p className="mb-1.5 text-xs font-medium text-slate-500 sm:text-sm">Duration</p>
-                            <p className="text-sm font-semibold text-slate-900 sm:text-base">{detailBooking.numberOfDays} day{detailBooking.numberOfDays !== 1 ? 's' : ''}</p>
+                            <p className="text-sm font-semibold text-slate-900 sm:text-base">{durationText(detailBooking.services, detailBooking.numberOfDays)}</p>
                           </div>
                         </div>
                       </div>
                     </div>
 
-                    <div className={detailStep !== 2 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 2 && 'hidden sm:block', 'lg:col-start-1 lg:row-start-3')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-green-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -1794,9 +1696,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 3 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 3 && 'hidden sm:block', 'lg:col-start-3 lg:row-start-2')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-orange-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -1817,9 +1719,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 4 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-5 flex items-center gap-3">
+                    <div className={cn(detailStep !== 4 && 'hidden sm:block', 'lg:col-start-2 lg:row-span-2 lg:row-start-2')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-5 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 sm:h-10 sm:w-10">
                             <Package className="h-4.5 w-4.5 text-emerald-600 sm:h-5 sm:w-5" />
                           </div>
@@ -1832,9 +1734,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               <div key={idx} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-gradient-to-r from-slate-50 to-slate-100 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
                                 <div>
                                   <p className="text-sm font-semibold text-slate-900 sm:text-base">{platformService?.name || service.name || service.serviceId}</p>
-                                  <p className="text-xs text-slate-500 sm:text-sm">{service.paymentType === 'one_time' ? 'One-time payment' : 'Daily rate'}</p>
+                                  <p className="text-xs text-slate-500 sm:text-sm">{service.paymentType === 'one_time' ? 'One-time payment' : rateSuffix(service) === '/night' ? 'Nightly rate' : 'Daily rate'}</p>
                                 </div>
-                                <p className="text-base font-bold text-slate-900 sm:text-lg">{formatServicePrice(service, detailBooking.numberOfDays || 1)}</p>
+                                <p className="text-base font-bold text-slate-900 sm:text-lg">{rateText(service, detailBooking.numberOfDays || 1)}</p>
                               </div>
                             )
                           })}
@@ -1868,9 +1770,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={detailStep !== 5 ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
-                        <div className="mb-4 flex items-center gap-3">
+                    <div className={cn(detailStep !== 5 && 'hidden sm:block', 'lg:col-start-3 lg:row-start-3')}>
+                      <div className="rounded-[1.6rem] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5 lg:p-4">
+                        <div className="mb-4 flex items-center gap-3 lg:mb-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-indigo-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
@@ -1878,7 +1780,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                           <h4 className="text-base font-semibold text-slate-900 sm:text-lg">Payment & Actions</h4>
                         </div>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-1 lg:gap-3">
                           <div>
                             <p className="mb-1.5 text-xs font-medium text-slate-500 sm:text-sm">Payment Method</p>
                             <div className="rounded-xl bg-slate-50 p-3">
@@ -1892,7 +1794,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             </div>
                           </div>
                         </div>
-                        <div className="mt-6 border-t border-slate-200 pt-6">
+                        <div className="mt-6 border-t border-slate-200 pt-6 lg:mt-3 lg:pt-3">
                           <a
                             href={getGoogleCalendarUrl(detailBooking, contractorNameById(detailBooking.contractorId), petNames)}
                             target="_blank"
@@ -1985,14 +1887,14 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
             return (
               <div className="flex h-full min-h-0 flex-col">
-                <div className="edit-booking-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6" ref={editScrollRef}>
-                  <div className="space-y-4 sm:space-y-6">
-                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-emerald-50/70 to-blue-50/50 p-6 shadow-sm sm:block">
+                <div className="edit-booking-scroll min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:p-4" ref={editScrollRef}>
+                  <div className={cn('space-y-4 sm:space-y-6 lg:grid lg:items-start lg:gap-4 lg:space-y-0', editServicesModal.booking.status === 'pending' ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,1fr)]' : 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]')}>
+                    <div className="hidden rounded-[1.75rem] border border-slate-200/80 bg-gradient-to-br from-white via-emerald-50/70 to-blue-50/50 p-6 shadow-sm sm:block lg:col-span-full lg:px-5 lg:py-2">
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">Edit booking</p>
                           <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Edit your booking</h2>
-                          <p className="mt-2 text-sm text-slate-600">
+                          <p className="mt-2 text-sm text-slate-600 lg:hidden">
                             {editServicesModal.booking.status === 'pending'
                               ? 'Update services, dates, and times for your booking'
                               : 'Adjust end date and time for your booking'}
@@ -2029,20 +1931,20 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                     </div>
 
                     {editModalWarning ? (
-                      <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4">
+                      <div className="rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 p-4 lg:col-span-full lg:p-3">
                         <span className="text-sm font-medium text-amber-800">{editModalWarning}</span>
                       </div>
                     ) : null}
 
                     {editServicesError ? (
-                      <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-4">
+                      <div className="rounded-xl border border-red-200 bg-gradient-to-r from-red-50 to-rose-50 p-4 lg:col-span-full lg:p-3">
                         <span className="text-sm font-medium text-red-800">{editServicesError}</span>
                       </div>
                     ) : null}
 
-                    <div className={currentStepKey !== 'schedule' ? 'hidden sm:block' : ''}>
-                      <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-                        <div className="mb-5 flex items-center gap-3">
+                    <div className={cn(currentStepKey !== 'schedule' && 'hidden sm:block', 'lg:col-start-1 lg:row-span-2')}>
+                      <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:p-4">
+                        <div className="mb-5 flex items-center gap-3 lg:mb-2">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-purple-100 sm:h-10 sm:w-10">
                             <svg className="h-4.5 w-4.5 text-purple-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3a2 2 0 012-2h4a2 2 0 012 2v4m-6 0V6a2 2 0 012-2h4a2 2 0 012 2v1m-6 0h8m-8 0H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-2" />
@@ -2050,17 +1952,17 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                           <div>
                             <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Schedule</h3>
-                            <p className="text-sm text-slate-600">Adjust your service dates and times.</p>
+                            <p data-slot="section-lede" className="text-sm text-slate-600">Adjust your service dates and times.</p>
                           </div>
                         </div>
 
-                        {editServicesModal.booking.status === 'approved' && (editStartDate !== editServicesModal.booking.startDate || editEndDate !== editServicesModal.booking.endDate) ? (
+                        {editServicesModal.booking.status === 'approved' && (editStartDate !== calendarDay(editServicesModal.booking.startDate) || editEndDate !== calendarDay(editServicesModal.booking.endDate) || editEndTime !== (editServicesModal.booking.time?.endTime || '17:00')) ? (
                           <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                             <p className="text-sm text-amber-800">Changing the dates of an approved booking will move it back to pending until the contractor re-approves it.</p>
                           </div>
                         ) : null}
 
-                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-8">
+                        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-4">
                           <div>
                             <DateRangePicker
                               value={{ startDate: editStartDate, endDate: editEndDate }}
@@ -2068,10 +1970,11 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                 setEditStartDate(range.startDate)
                                 setEditEndDate(range.endDate)
                               }}
-                              minDate={new Date().toISOString().split('T')[0]}
+                              minDate={today()}
                               unavailableDates={unavailableDatesForCalendar}
                               className="w-full"
                               compact
+                              nightly={allNightly(editServices.map(withUnit))}
                             />
                           </div>
 
@@ -2090,11 +1993,11 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               <div className="space-y-3">
                                 <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
                                   <span className="text-sm font-medium text-slate-700">Duration</span>
-                                  <span className="text-sm font-bold text-blue-800">{editNumDays} day{editNumDays !== 1 ? 's' : ''}</span>
+                                  <span className="text-sm font-bold text-blue-800">{durationText(editServices.map(withUnit), editNumDays)}</span>
                                 </div>
                                 <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
-                                  <span className="text-sm font-medium text-slate-700">Updated Total</span>
-                                  <span className="text-base font-bold text-blue-900">${(editTotal / 100).toFixed(2)}</span>
+                                  <span className="text-sm font-medium text-slate-700">Updated total, with fees</span>
+                                  <span className="text-base font-bold text-blue-900">{editQuote ? `$${(editQuote.total / 100).toFixed(2)}` : editQuoteError ? '—' : 'Working it out…'}</span>
                                 </div>
                               </div>
                             </div>
@@ -2104,19 +2007,19 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                     </div>
 
                     {editServicesModal.booking.status === 'pending' ? (
-                      <div className={currentStepKey !== 'services' ? 'hidden sm:block' : ''}>
-                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
-                        <div className="mb-5 flex items-center gap-3">
+                      <div className={cn(currentStepKey !== 'services' && 'hidden sm:block', 'lg:col-start-2 lg:row-span-2')}>
+                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:p-4">
+                        <div className="mb-5 flex items-center gap-3 lg:mb-2">
                           <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 sm:h-10 sm:w-10">
                             <Package className="h-4.5 w-4.5 text-emerald-600 sm:h-5 sm:w-5" />
                           </div>
                           <div>
                             <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Services</h3>
-                            <p className="text-sm text-slate-600">Choose the services you want to keep on this booking.</p>
+                            <p data-slot="section-lede" className="text-sm text-slate-600">Choose the services you want to keep on this booking.</p>
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:max-h-[calc(100vh-26rem)] lg:grid-cols-1 lg:gap-2 lg:overflow-y-auto">
                           {editServicesOptions.map((offering: any) => {
                             const checked = editServices.some((s: any) => s.serviceId === offering.serviceId)
                             const platformService = platformServices.find(ps => ps.id === offering.serviceId)
@@ -2145,8 +2048,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                   <div className="min-w-0 flex-1">
                                     <h4 className="mb-1 text-sm font-semibold text-slate-900 transition-colors group-hover:text-emerald-700 sm:text-[15px]">{platformService?.name || offering.serviceId}</h4>
                                     <div className="flex items-center justify-between gap-3">
-                                      <span className="text-sm font-bold text-emerald-600 sm:text-base">${(offering.price / 100).toFixed(2)}{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? '/day' : ''}</span>
-                                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500 sm:text-xs">{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? 'Daily rate' : 'One-time fee'}</span>
+                                      <span className="text-sm font-bold text-emerald-600 sm:text-base">${(offering.price / 100).toFixed(2)}{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? (isOvernightName(platformService?.name) ? '/night' : '/day') : ''}</span>
+                                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] text-slate-500 sm:text-xs">{(offering.paymentType === 'daily' || offering.paymentType === 'per_day') ? (isOvernightName(platformService?.name) ? 'Nightly rate' : 'Daily rate') : 'One-time fee'}</span>
                                     </div>
                                     {platformService?.description ? <p className="mt-2 text-xs text-slate-600 sm:text-sm">{platformService.description}</p> : null}
                                   </div>
@@ -2159,10 +2062,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     ) : null}
 
-                    <div className={currentStepKey !== 'review' ? 'hidden sm:block' : ''}>
+                    <div className={cn(currentStepKey !== 'review' && 'hidden sm:block', editServicesModal.booking.status === 'pending' ? 'lg:col-start-3' : 'lg:col-start-2')}>
                       <div className="space-y-4">
-                        <div className="rounded-[1.75rem] border border-blue-200/60 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-5 shadow-sm sm:p-6">
-                          <div className="mb-5 flex items-center gap-3">
+                        <div className="rounded-[1.75rem] border border-blue-200/60 bg-gradient-to-br from-blue-50 via-indigo-50 to-purple-50 p-5 shadow-sm sm:p-6 lg:p-4">
+                          <div className="mb-5 flex items-center gap-3 lg:mb-2">
                             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 sm:h-10 sm:w-10">
                               <svg className="h-4.5 w-4.5 text-blue-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2170,37 +2073,44 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             </div>
                             <div>
                               <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Review changes</h3>
-                              <p className="text-sm text-slate-600">Check pricing and schedule before continuing.</p>
+                              <p data-slot="section-lede" className="text-sm text-slate-600">Check pricing and schedule before continuing.</p>
                             </div>
                           </div>
 
-                          <div className="space-y-3">
+                          <div className="space-y-3 lg:space-y-1.5">
                             <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
                               <span className="text-sm font-medium text-slate-700">Duration</span>
-                              <span className="text-sm font-bold text-blue-800">{editNumDays} day{editNumDays !== 1 ? 's' : ''}</span>
+                              <span className="text-sm font-bold text-blue-800">{durationText(editServices.map(withUnit), editNumDays)}</span>
                             </div>
-                            {editAppliedCoupon && editOriginalPrice ? (
+                            {editAppliedCoupon && editQuote ? (
                               <div className="flex justify-between rounded-xl border border-green-200 bg-green-50 px-3 py-2">
                                 <span className="text-sm font-medium text-green-700">Original Price</span>
-                                <span className="text-sm font-bold text-green-800 line-through">${editOriginalPrice.toFixed(2)}</span>
+                                <span className="text-sm font-bold text-green-800 line-through">${(editQuote.originalBase / 100).toFixed(2)}</span>
                               </div>
                             ) : null}
-                            {editAppliedCoupon ? (
+                            {editAppliedCoupon && editQuote ? (
                               <div className="flex justify-between rounded-xl border border-green-200 bg-green-50 px-3 py-2">
                                 <span className="text-sm font-medium text-green-700">Coupon Discount</span>
-                                <span className="text-sm font-bold text-green-800">-${(editOriginalPrice! - (editTotal / 100)).toFixed(2)}</span>
+                                <span className="text-sm font-bold text-green-800">-${(editQuote.couponDiscount / 100).toFixed(2)}</span>
                               </div>
                             ) : null}
+                            {editQuote ? (
+                              <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
+                                <span className="text-sm font-medium text-slate-700">Booking fees</span>
+                                <span className="text-sm font-bold text-blue-800">${((editQuote.total - editQuote.base) / 100).toFixed(2)}</span>
+                              </div>
+                            ) : null}
+                            {editQuoteError ? <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{editQuoteError}</p> : null}
                             <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
-                              <span className="text-sm font-medium text-slate-700">Updated Total</span>
-                              <span className="text-base font-bold text-blue-900">${(editTotal / 100).toFixed(2)}</span>
+                              <span className="text-sm font-medium text-slate-700">Updated total, with fees</span>
+                              <span className="text-base font-bold text-blue-900">{editQuote ? `$${(editQuote.total / 100).toFixed(2)}` : editQuoteError ? '—' : 'Working it out…'}</span>
                             </div>
                           </div>
                         </div>
 
                         {editServicesModal.booking.status === 'pending' ? (
-                          <div className="rounded-[1.75rem] border border-green-200/60 bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-4 shadow-sm sm:p-6">
-                            <div className="mb-4 flex items-center gap-3 sm:mb-6">
+                          <div className="rounded-[1.75rem] border border-green-200/60 bg-gradient-to-br from-green-50 via-emerald-50 to-teal-50 p-4 shadow-sm sm:p-6 lg:p-4">
+                            <div className="mb-4 flex items-center gap-3 sm:mb-6 lg:mb-2">
                               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-green-100 sm:h-10 sm:w-10">
                                 <svg className="h-4.5 w-4.5 text-green-600 sm:h-5 sm:w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -2208,7 +2118,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </div>
                               <div>
                                 <h3 className="text-base font-semibold text-slate-900 sm:text-lg">Have a Coupon?</h3>
-                                <p className="text-xs text-slate-600 sm:text-sm">Enter your coupon code to update the booking total.</p>
+                                <p data-slot="section-lede" className="text-xs text-slate-600 sm:text-sm">Enter your coupon code to update the booking total.</p>
                               </div>
                             </div>
 
@@ -2251,9 +2161,9 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                       </div>
                     </div>
 
-                    <div className={currentStepKey !== 'confirm' ? 'hidden sm:block' : ''}>
+                    <div className={cn(currentStepKey !== 'confirm' && 'hidden sm:block', 'lg:col-span-full')}>
                       <div className="space-y-4">
-                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 text-center shadow-sm sm:p-6">
+                        <div className="rounded-[1.75rem] border border-slate-200/80 bg-white p-5 text-center shadow-sm sm:p-6 lg:rounded-2xl lg:p-2">
                           {editSuccess ? (
                             <div className="relative overflow-hidden rounded-[1.5rem] border border-green-200 bg-gradient-to-br from-green-50 via-white to-emerald-100 px-4 py-8">
                               <div className="absolute left-6 top-6 h-2 w-2 animate-ping rounded-full bg-pink-400" />
@@ -2269,16 +2179,16 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               <p className="mt-2 text-sm text-slate-600">Your booking updates were applied successfully.</p>
                             </div>
                           ) : (
-                            <>
-                              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+                            <div className="lg:flex lg:items-center lg:justify-between lg:gap-4 lg:px-2">
+                              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-700 lg:hidden">
                                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
                               </div>
-                              <h3 className="mt-4 text-lg font-semibold text-slate-900">Ready to save?</h3>
-                              <p className="mt-2 text-sm text-slate-600">Tap Save Changes only when the updated services, dates, and pricing look correct.</p>
+                              <h3 className="mt-4 text-lg font-semibold text-slate-900 lg:mt-0 lg:text-base">Ready to save?</h3>
+                              <p className="mt-2 text-sm text-slate-600 lg:mr-auto lg:mt-0">Tap Save Changes only when the updated services, dates, and pricing look correct.</p>
 
-                              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center">
+                              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-center lg:mt-0">
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -2296,7 +2206,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                   {isEditServicesPending ? 'Saving...' : 'Save Changes'}
                                 </Button>
                               </div>
-                            </>
+                            </div>
                           )}
                         </div>
 
@@ -2386,7 +2296,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             return (
                               <div key={idx} className="mb-1">
                                 <div className="font-medium text-slate-900">{platformService?.name || service.name || service.serviceId}</div>
-                                <div className="text-xs text-slate-500">{formatServicePrice(service, paymentConfirmModal.booking?.numberOfDays || 1)}</div>
+                                <div className="text-xs text-slate-500">{rateText(service, paymentConfirmModal.booking?.numberOfDays || 1)}</div>
                               </div>
                             )
                           })}
@@ -2399,14 +2309,19 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                     </div>
 
                     <div className="space-y-2 rounded-[1.6rem] border border-amber-200/70 bg-gradient-to-br from-amber-50 to-white p-4 text-sm shadow-sm sm:p-5">
-                      <div className="flex justify-between text-slate-700">
-                        <span>Subtotal</span>
-                        <span>${formatAmount((paymentConfirmModal.booking.paymentAmount || 0) - (paymentConfirmModal.booking.platformFee || 0))}</span>
-                      </div>
-                      <div className="flex justify-between text-slate-700">
-                        <span>Platform Fee</span>
-                        <span>${formatAmount(paymentConfirmModal.booking.platformFee || 0)}</span>
-                      </div>
+                      {/* Older bookings hold only a total, so there is nothing to split it into. */}
+                      {typeof paymentConfirmModal.booking.baseServiceAmount === 'number' && (
+                        <>
+                          <div className="flex justify-between text-slate-700">
+                            <span>Services</span>
+                            <span>${formatAmount(paymentConfirmModal.booking.baseServiceAmount)}</span>
+                          </div>
+                          <div className="flex justify-between text-slate-700">
+                            <span>Booking fees</span>
+                            <span>${formatAmount((paymentConfirmModal.booking.paymentAmount || 0) - paymentConfirmModal.booking.baseServiceAmount)}</span>
+                          </div>
+                        </>
+                      )}
                       <div className="flex justify-between border-t border-amber-200 pt-2 font-semibold text-slate-900">
                         <span>Total</span>
                         <span>${formatAmount(paymentConfirmModal.booking.paymentAmount || 0)}</span>

@@ -1,151 +1,60 @@
-'use client'
-
-import { motion } from 'framer-motion'
 import Image from 'next/image'
-import { Heart, Shield } from 'lucide-react'
 import kat from '../photo/kat.jpg'
+import { FeltSeam } from '@/components/felt/seam'
+import { FeltPanel } from '@/components/felt/stitch'
+import { FeltHeading } from '@/components/felt/yarn'
 
-const fadeInUp = {
-  hidden: { opacity: 0, y: 40 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      duration: 0.8,
-      ease: [0.22, 1, 0.36, 1],
-    },
-  },
-}
-
-const scaleIn = {
-  hidden: { opacity: 0, scale: 0.86 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: {
-      duration: 0.65,
-      ease: [0.22, 1, 0.36, 1],
-    },
-  },
-}
-
-const staggerContainer = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.16,
-      delayChildren: 0.1,
-    },
-  },
-}
+const facts = [
+  { value: '4+', label: 'Years Experience', color: '#2f55c8' },
+  { value: '5000+', label: 'Hours as CVT', color: '#1d6d41' },
+  { value: '11+', label: 'Trusted Families', color: '#b92a5d' },
+]
 
 export default function TeamSection() {
   return (
-    <section id="team" className="relative w-full overflow-hidden bg-gradient-to-br from-indigo-50 via-white to-purple-50">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,_rgba(120,119,198,0.10),_transparent_48%)]" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_86%_76%,_rgba(236,72,153,0.09),_transparent_48%)]" />
-
-      <div className="relative mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 md:py-20 lg:px-8 lg:py-24">
-        <motion.div
-          className="relative z-10"
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-100px' }}
-          variants={staggerContainer}
-        >
-          <div className="mb-12 text-center lg:mb-14">
-            <motion.h2
-              className="text-4xl font-black tracking-tight sm:text-5xl md:text-6xl"
-              variants={fadeInUp}
-            >
-              <span className="bg-gradient-to-r from-slate-900 via-violet-900 to-purple-900 bg-clip-text text-transparent">
-                Meet the Founder
-              </span>
-            </motion.h2>
-            <motion.p
-              variants={fadeInUp}
-              className="mx-auto mt-5 max-w-3xl text-lg leading-relaxed text-slate-600 sm:text-xl"
-            >
-              Passionate about animals since childhood, dedicated to exceptional pet care
-            </motion.p>
-          </div>
-
-          <motion.div className="mx-auto max-w-6xl" variants={fadeInUp}>
-            <div className="group relative">
-              <div className="absolute -inset-5 rounded-[2.2rem] bg-gradient-to-br from-violet-100/70 via-purple-100/60 to-indigo-100/50 blur-2xl opacity-60 transition-opacity duration-500 group-hover:opacity-80" />
-
-              <div className="relative rounded-[2rem] border border-violet-100/60 bg-white/78 p-6 shadow-[0_28px_70px_-34px_rgba(139,92,246,0.25)] backdrop-blur-xl sm:p-7 lg:p-8">
-                <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[1.12fr_0.88fr] lg:gap-10">
-                  <motion.div variants={fadeInUp} className="order-2 space-y-5 text-left lg:order-1 lg:space-y-6">
-                    <div>
-                      <h3 className="text-3xl font-black text-slate-900 sm:text-4xl">Kaitlyn</h3>
-
-                      <div className="mt-3 inline-flex rounded-full border border-violet-200 bg-gradient-to-r from-violet-100 to-purple-100 px-4 py-2 text-sm font-semibold text-violet-700">
-                        Founder & CVT
-                      </div>
-                    </div>
-
-                    <p className="max-w-2xl text-base leading-relaxed text-slate-700 sm:text-lg">
-                      Kaitlyn has been passionate about animals since childhood. With over 4 years of experience in veterinary care, she founded Borkin Industries to provide top-notch pet care services for your fur babies.
-                    </p>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <div className="rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-indigo-50 p-4 shadow-sm">
-                        <div className="text-2xl font-black text-blue-600">4+</div>
-                        <div className="mt-1 text-sm font-semibold text-blue-700">Years Experience</div>
-                      </div>
-                      <div className="rounded-2xl border border-green-100 bg-gradient-to-br from-green-50 to-emerald-50 p-4 shadow-sm">
-                        <div className="text-2xl font-black text-green-600">5000+</div>
-                        <div className="mt-1 text-sm font-semibold text-green-700">Hours as CVT</div>
-                      </div>
-                      <div className="rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 to-yellow-50 p-4 shadow-sm">
-                        <div className="text-2xl font-black text-amber-600">11+</div>
-                        <div className="mt-1 text-sm font-semibold text-amber-700">Trusted Families</div>
-                      </div>
-                    </div>
-
-                    <motion.div variants={fadeInUp} className="rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-purple-50 p-5 sm:p-6">
-                      <blockquote>
-                        <p className="text-base italic leading-relaxed text-slate-800 sm:text-lg">
-                          &quot;Every pet deserves the same level of care and attention that I would want for my own furry family members.&quot;
-                        </p>
-                        <footer className="mt-3 flex items-center gap-3">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-purple-500">
-                            <Heart className="h-4 w-4 text-white" />
-                          </div>
-                          <cite className="text-sm font-semibold not-italic text-violet-700 sm:text-base">Kaitlyn&apos;s Philosophy</cite>
-                        </footer>
-                      </blockquote>
-                    </motion.div>
-                  </motion.div>
-
-                  <motion.div variants={scaleIn} className="relative order-1 lg:order-2">
-                    <div className="relative aspect-[4/5] overflow-hidden rounded-[1.7rem] border border-violet-100/50 bg-gradient-to-br from-violet-50/30 to-purple-50/30 shadow-inner">
-                      <Image
-                        src={kat}
-                        alt="Kaitlyn, Founder"
-                        fill
-                        className="object-contain p-2 transition-transform duration-500 group-hover:scale-[1.02]"
-                        sizes="(max-width: 1024px) 100vw, 520px"
-                        priority
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/12 via-transparent to-transparent" />
-                    </div>
-
-                    <motion.div
-                      className="absolute -bottom-3 left-4 flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-green-400 to-emerald-500 shadow-lg"
-                      animate={{ scale: [1, 1.1, 1], rotate: [0, -8, 8, 0] }}
-                      transition={{ duration: 3, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut', delay: 0.8 }}
-                    >
-                      <Shield className="h-5 w-5 text-white" />
-                    </motion.div>
-                  </motion.div>
-                </div>
+    <section id="team" aria-labelledby="team-title" className="relative isolate w-full scroll-mt-20 overflow-hidden bg-[var(--felt-lilac)]">
+      <FeltSeam from="#ffecf2" thread="#e5477c" />
+      <div className="felt-inner">
+        <div className="grid items-center gap-12 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
+          {/* Embroidery hoop */}
+          <div className="relative mx-auto w-full max-w-[21rem] pt-6 lg:max-w-[27rem]">
+            <span aria-hidden="true" className="absolute left-1/2 top-0 h-12 w-9 -translate-x-1/2 rounded-md bg-[linear-gradient(180deg,#f0cf98,#c8975a)] shadow-[0_3px_5px_rgba(43,33,89,0.25)]" />
+            <span aria-hidden="true" className="absolute left-1/2 top-3 h-3 w-14 -translate-x-1/2 rounded-full bg-[linear-gradient(180deg,#ffe9b5,#c99a45)]" />
+            <div className="relative aspect-square rounded-full bg-[linear-gradient(140deg,#f6dcae,#d5a566_55%,#eac68d)] p-[4%] shadow-[0_26px_44px_-22px_rgba(58,45,125,0.55),inset_0_2px_2px_rgba(255,255,255,0.6)]">
+              <div className="relative h-full w-full overflow-hidden rounded-full shadow-[inset_0_0_0_3px_rgba(120,78,30,0.35)]">
+                <Image src={kat} alt="Kaitlyn, Founder" fill sizes="(max-width: 1024px) 336px, 432px" className="object-cover object-[50%_32%]" />
+                <svg aria-hidden="true" viewBox="0 0 200 200" className="absolute inset-0 h-full w-full">
+                  <circle cx="100" cy="100" r="95" fill="none" stroke="#cdb9fb" strokeWidth="1.5" strokeDasharray="5 4.05" strokeLinecap="round" />
+                </svg>
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </div>
+
+          <div>
+            <FeltHeading id="team-title" title="Meet the Founder" lead="Passionate about animals since childhood, dedicated to exceptional pet care" color="#7a4be0" light="#cdb9fb" align="left" />
+            <FeltPanel thread="#cdb9fb" className="mt-8 p-7 sm:p-9">
+              <h3 className="text-4xl text-[var(--felt-ink)]">Kaitlyn</h3>
+              <p className="mt-1 font-semibold text-[var(--felt-purple)]">Founder &amp; CVT</p>
+              <p className="mt-4 text-lg leading-relaxed text-[var(--felt-ink)]">
+                Kaitlyn has been passionate about animals since childhood. With over 4 years of experience in veterinary care, she founded Borkin Industries to provide top-notch pet care services for your fur babies.
+              </p>
+              <dl className="mt-6 grid grid-cols-[1fr_1.25fr_1fr] gap-3 border-y-2 border-dashed border-[#cdb9fb] py-5">
+                {facts.map((f) => (
+                  <div key={f.label} className="flex flex-col-reverse justify-end">
+                    <dt className="mt-1 text-sm font-medium leading-tight text-[var(--felt-ink-soft)]">{f.label}</dt>
+                    <dd data-home-display="true" className="text-[1.8rem] leading-none sm:text-[2.6rem]" style={{ color: f.color }}>{f.value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <blockquote className="mt-6">
+                <p className="text-lg italic leading-relaxed text-[var(--felt-ink)]">
+                  &quot;Every pet deserves the same level of care and attention that I would want for my own furry family members.&quot;
+                </p>
+                <footer className="mt-2 font-semibold text-[var(--felt-purple)]">Kaitlyn&apos;s Philosophy</footer>
+              </blockquote>
+            </FeltPanel>
+          </div>
+        </div>
       </div>
     </section>
   )

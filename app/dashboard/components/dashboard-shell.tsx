@@ -24,7 +24,7 @@ interface DashboardPageContentProps {
 }
 
 export function DashboardPageShell({ children, className }: DashboardPageShellProps) {
-  return <div className={cn('min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50', className)}>{children}</div>
+  return <div className={cn('app-page min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50', className)}>{children}</div>
 }
 
 export function DashboardPageHeader({
@@ -42,7 +42,7 @@ export function DashboardPageHeader({
     return (
       <section
         className={cn(
-          'rounded-[1.75rem] border border-primary/10 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/60 p-4 shadow-sm sm:p-6',
+          'app-hero rounded-[1.75rem] border border-primary/10 bg-gradient-to-br from-white via-blue-50/70 to-indigo-50/60 p-4 shadow-sm sm:p-6',
           surfaceClassName,
           className
         )}
@@ -52,7 +52,7 @@ export function DashboardPageHeader({
             {eyebrow ? <div className="flex flex-wrap gap-2">{eyebrow}</div> : null}
             <div>
               <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-              {description ? <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 sm:text-[15px]">{description}</p> : null}
+              {description ? <p data-slot="page-lede" className="mt-1 max-w-2xl text-sm leading-6 text-slate-600 sm:text-[15px]">{description}</p> : null}
             </div>
           </div>
           {actions ? <div className="flex w-full shrink-0 items-center gap-3 sm:w-auto">{actions}</div> : null}
@@ -87,5 +87,5 @@ export function DashboardPageHeader({
 }
 
 export function DashboardPageContent({ children, className }: DashboardPageContentProps) {
-  return <div className={cn('px-4 py-5 sm:px-6 sm:py-8 lg:px-[5%]', className)}>{children}</div>
+  return <div data-slot="page-content" className={cn('px-4 py-5 sm:px-6 sm:py-8 lg:px-[5%]', className)}>{children}</div>
 }

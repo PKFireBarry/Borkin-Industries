@@ -1,4 +1,5 @@
 "use client"
+import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useState } from 'react'
 import { useRequireRole } from '../../use-require-role'
 import { useUser } from '@clerk/nextjs'
@@ -152,7 +153,7 @@ function ContractorAvailabilityPageContent() {
                 Contractor availability
               </Badge>
               <Badge variant="secondary" className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-medium text-slate-600">
-                {existingBookings.length} active bookings
+                {plural(existingBookings.length, 'active booking')}
               </Badge>
             </>
           }
@@ -160,18 +161,18 @@ function ContractorAvailabilityPageContent() {
             <div className="flex flex-wrap gap-2">
               <Badge variant="outline" className="bg-white/80 text-slate-700 border-slate-300">
                 <CalendarX className="mr-1 h-4 w-4" />
-                {fullyBlockedDays} full days blocked
+                {plural(fullyBlockedDays, 'full day')} blocked
               </Badge>
               {partiallyBlockedDays > 0 ? (
                 <Badge variant="outline" className="border-orange-300 bg-orange-50 text-orange-700">
                   <Clock className="mr-1 h-4 w-4" />
-                  {partiallyBlockedDays} partial days
+                  {plural(partiallyBlockedDays, 'partial day')}
                 </Badge>
               ) : null}
               {totalTimeSlots > 0 ? (
                 <Badge variant="outline" className="border-blue-300 bg-blue-50 text-blue-700">
                   <Clock className="mr-1 h-4 w-4" />
-                  {totalTimeSlots} blocked time slots
+                  {plural(totalTimeSlots, 'blocked time slot')}
                 </Badge>
               ) : null}
             </div>

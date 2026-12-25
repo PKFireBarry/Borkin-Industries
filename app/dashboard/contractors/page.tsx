@@ -9,7 +9,8 @@ import type { Contractor } from '@/types/contractor'
 import type { PlatformService, ContractorServiceOffering } from '@/types/service'
 import { ContractorProfileModal } from './contractor-profile-modal'
 import { BookingRequestForm } from '../bookings/booking-request-form'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { Dialog, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { ModalShell } from '../components/modal-shell'
 import { useRequireRole } from '../use-require-role'
 import { useProfileValidation } from '@/hooks/use-profile-validation'
 import { ProfileValidationModal } from '@/components/profile-validation-modal'
@@ -229,7 +230,7 @@ function ContractorsPageContent() {
         <DashboardPageHeader
           variant="summary"
           title="Find your next pet care professional"
-          description="Connect with trusted, experienced pet care specialists in your area. From daily walks to specialized care, find the right fit for your pets without digging through oversized cards."
+          description="Connect with trusted, experienced pet care specialists in your area. From daily walks to specialized care, find the right fit for your pets."
           eyebrow={
             <>
               <Badge className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary hover:bg-primary/10">
@@ -495,23 +496,19 @@ function ContractorsPageContent() {
       
       {isBookingOpen && (
         <Dialog open={isBookingOpen} onOpenChange={handleBookingClose}>
-          <DialogContent 
-            className="max-w-4xl w-[95vw] max-h-[90vh] overflow-y-auto rounded-2xl"
-            aria-labelledby="bookingRequestTitle"
-          >
-            <DialogHeader>
-              <DialogTitle id="bookingRequestTitle" className="text-2xl font-bold">New Booking Request</DialogTitle>
-              <DialogDescription id="bookingRequestDescription" className="sr-only">
-                Submit a new booking request for the selected contractor.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="overflow-y-auto max-h-[calc(90vh-8rem)]">
-              <BookingRequestForm 
-                  onSuccess={handleBookingClose} 
-                  preselectedContractorId={bookingForContractorId} 
+          <ModalShell aria-labelledby="bookingRequestTitle">
+            <DialogTitle id="bookingRequestTitle" className="sr-only">New Booking Request</DialogTitle>
+            <DialogDescription id="bookingRequestDescription" className="sr-only">
+              Submit a new booking request for the selected contractor.
+            </DialogDescription>
+            <div className="flex h-full min-h-0 flex-col">
+              <BookingRequestForm
+                onSuccess={handleBookingClose}
+                onClose={handleBookingClose}
+                preselectedContractorId={bookingForContractorId}
               />
             </div>
-          </DialogContent>
+          </ModalShell>
         </Dialog>
       )}
 

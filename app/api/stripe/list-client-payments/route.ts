@@ -1,17 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { forbidden, getCaller, unauthorized } from '@/lib/auth/api-guard'
+import { ownsCustomer } from '@/lib/auth/stripe-ownership'
 import Stripe from 'stripe'
 import { db } from '@/firebase'
 import { collection, query, where, getDocs } from 'firebase/firestore'
+import { ensureServerSession } from '@/lib/firebase/server-session'
+import { getAllPlatformServices } from '@/lib/firebase/services'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
 
 export async function POST(req: NextRequest) {
+  await ensureServerSession()
+  const caller = await getCaller()
+  if (!caller) return unauthorized()
+
   const { customerId, clientId } = await req.json()
   if (!customerId || !clientId) {
     return NextResponse.json({ error: 'Missing customerId or clientId' }, { status: 400 })
   }
 
   try {
+    if (!caller.isAdmin && (clientId !== caller.userId || !(await ownsCustomer(stripe, caller.userId, customerId)))) {
+      return forbidden()
+    }
+
     // Fetch recent payment intents for this customer
     const paymentIntents = await stripe.paymentIntents.list({
       customer: customerId,
@@ -34,6 +46,14 @@ export async function POST(req: NextRequest) {
         const dateB = new Date(b.startDate || b.date || 0).getTime()
         return dateB - dateA
       })
+
+    // Show service names on the payments page, not stored ids such as "drop_in".
+    const names = new Map((await getAllPlatformServices()).map(service => [service.id, service.name]))
+    for (const booking of completedBookings as any[]) {
+      const ids: string[] = booking.services?.length ? booking.services.map((s: any) => s.serviceId) : [booking.serviceType]
+      const labels = ids.filter(Boolean).map(id => names.get(id) || id)
+      if (labels.length) booking.serviceType = labels.join(', ')
+    }
 
     // Map payment intents to a cleaner format
     const payments = paymentIntents.data.map(pi => ({

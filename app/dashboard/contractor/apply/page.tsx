@@ -259,6 +259,7 @@ export default function ContractorApplyPage() {
 
   const handleNext = () => {
     if (validateStep(step)) {
+      setError(null)
       const nextIndex = stepIndex + 1;
       setVisitedSteps(prev => {
         const updated = [...prev];
@@ -271,11 +272,26 @@ export default function ContractorApplyPage() {
         ...prev, 
         ...fieldsForStep(step).reduce((acc, f) => ({ ...acc, [f]: true }), {}) 
       }));
+      // Without a message, Next looks like it does nothing.
+      setError(
+        step === 'W-9 Upload'
+          ? 'Add your W-9 first: upload a PDF and press "Upload selected PDF", or fill it in here.'
+          : step === 'Screening Quiz'
+            ? 'Answer every question before going on.'
+            : step === 'Driving Range'
+              ? 'Choose a distance and whether you will travel outside it.'
+              : step === 'Personal Info'
+                ? 'Fill in every field marked * before going on.'
+                : 'Fill in every field marked *, or clear the entry you do not need.'
+      )
       setTimeout(scrollToFirstError, 100);
     }
   }
 
-  const handleBack = () => setStepIndex((i) => i - 1)
+  const handleBack = () => {
+    setError(null)
+    setStepIndex((i) => i - 1)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -331,6 +347,12 @@ export default function ContractorApplyPage() {
       
       console.log('Application submitted with ID:', docRef.id);
       setSuccess(true);
+      // The application is in either way, so a problem with the emails is not shown.
+      fetch('/api/notifications/application-submitted', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applicationId: docRef.id }),
+      }).catch((emailError) => console.error('Application emails not sent:', emailError))
     } catch (err) {
       console.error('Error submitting application:', err);
       setError('Failed to submit application. Please try again.');
@@ -1909,7 +1931,7 @@ export default function ContractorApplyPage() {
             <div className="text-xs text-muted-foreground space-y-2">
               <p>Need help with your application?</p>
               <p>Contact our support team:</p>
-              <p className="font-medium text-foreground">support@borkin.com</p>
+              <p className="font-medium text-foreground">borkinindustries@gmail.com</p>
             </div>
           </div>
         </div>

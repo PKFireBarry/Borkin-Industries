@@ -8,6 +8,7 @@ export interface Booking {
   services: {
     serviceId: string
     paymentType: 'one_time' | 'daily'
+    unit?: 'night'
     price: number // Price in cents
     name?: string // Optional service name for display
   }[]
@@ -57,7 +58,12 @@ export interface Booking {
   contractorCompletedAt?: string
   completionRemindersSent?: number
   lastReminderSentAt?: string | null
+  /** The start day each visit reminder was last sent for. */
+  visitReminders?: { week?: string; day?: string }
   autoReleased?: boolean
+  // Set when the automatic release failed, so it is not tried again
+  autoReleaseError?: string
+  autoReleaseFailedAt?: string
 
   // Remove old single 'date' field if it's fully deprecated
   // date?: string; // Keep if some old bookings might still have it and need handling

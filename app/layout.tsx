@@ -1,11 +1,14 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { ClerkProvider } from '@clerk/nextjs'
-import { Boogaloo, Bubblegum_Sans, Fredoka, Geist, Geist_Mono, Permanent_Marker } from 'next/font/google'
+import { Bubblegum_Sans, Fredoka, Geist, Geist_Mono, Permanent_Marker } from 'next/font/google'
 import './globals.css'
+import { CatchInstallOffer } from '@/components/add-to-home-screen'
 import { BanCheck } from '@/components/ban-check'
+import { FirebaseSessionProvider } from '@/components/firebase-session'
 import { Toaster } from "@/components/ui/sonner"
 import { PostHogPageView } from '@/components/posthog-pageview'
 import { PostHogIdentify } from '@/components/posthog-identify'
+import { Analytics } from '@vercel/analytics/next'
 
 const geistSans = Geist({
   variable: '--font-geist-sans',
@@ -23,12 +26,6 @@ const permanentMarker = Permanent_Marker({
   weight: ['400'],
 })
 
-const boogaloo = Boogaloo({
-  variable: '--font-home-boogaloo',
-  subsets: ['latin'],
-  weight: ['400'],
-})
-
 const bubblegumSans = Bubblegum_Sans({
   variable: '--font-home-display',
   subsets: ['latin'],
@@ -41,15 +38,31 @@ const fredoka = Fredoka({
   weight: ['400', '500', '600', '700'],
 })
 
+const siteTitle = 'Borkin Industries - Professional Pet Care Services'
+const siteDescription =
+  'At-home pet care led by a certified vet tech: drop-ins, dog walks, overnight stays, boarding and more. Book with Borkin Industries online.'
+
 export const metadata: Metadata = {
-  title: 'Borkin Industries - Professional Pet Care Services',
-  description: 'Professional at-home pet care services by Borkin Industries',
+  metadataBase: new URL('https://borkinindustries.com'),
+  title: siteTitle,
+  description: siteDescription,
+  openGraph: {
+    type: 'website',
+    siteName: 'Borkin Industries',
+    title: siteTitle,
+    description: siteDescription,
+    images: ['/logo.png'],
+  },
+  twitter: { card: 'summary', title: siteTitle, description: siteDescription, images: ['/logo.png'] },
   icons: {
     icon: '/logo.png',
     shortcut: '/logo.png',
-    apple: '/logo.png',
+    apple: '/app-icons/apple-touch-icon.png',
   },
+  appleWebApp: { capable: true, title: 'Borkin', statusBarStyle: 'default' },
 }
+
+export const viewport: Viewport = { themeColor: '#fffdfb' }
 
 export default function RootLayout({
   children,
@@ -59,12 +72,16 @@ export default function RootLayout({
   return (
     <ClerkProvider>
       <html lang="en">
-        <body className={`${geistSans.variable} ${geistMono.variable} ${permanentMarker.variable} ${fredoka.variable} ${boogaloo.variable} ${bubblegumSans.variable} antialiased`}>
+        <body className={`${geistSans.variable} ${geistMono.variable} ${permanentMarker.variable} ${fredoka.variable} ${bubblegumSans.variable} antialiased`}>
           <PostHogPageView />
           <PostHogIdentify />
-          <BanCheck />
-          {children}
+          <CatchInstallOffer />
+          <FirebaseSessionProvider>
+            <BanCheck />
+            {children}
+          </FirebaseSessionProvider>
           <Toaster />
+          <Analytics />
         </body>
       </html>
     </ClerkProvider>

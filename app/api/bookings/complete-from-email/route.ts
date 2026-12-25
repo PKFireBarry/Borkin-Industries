@@ -5,6 +5,7 @@ import { verifyCompletionToken } from '@/lib/auth/completion-tokens'
 import { getBookingById } from '@/lib/firebase/bookings'
 import { captureBookingPayment, BookingPaymentCaptureError } from '@/lib/stripe/capture-booking-payment'
 import { getBaseAppUrl } from '@/lib/utils'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 function buildCompletionUrl(status: string, bookingId: string) {
   const url = new URL('/booking-completion', getBaseAppUrl())
@@ -14,6 +15,7 @@ function buildCompletionUrl(status: string, bookingId: string) {
 }
 
 export async function GET(request: NextRequest) {
+  await ensureServerSession()
   const bookingId = request.nextUrl.searchParams.get('bookingId')
   const clientId = request.nextUrl.searchParams.get('clientId')
   const token = request.nextUrl.searchParams.get('token')

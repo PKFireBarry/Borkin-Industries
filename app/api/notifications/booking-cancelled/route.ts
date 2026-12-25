@@ -1,17 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { bookingForCaller } from '@/lib/auth/api-guard'
 import { sendBookingCancelledNotification } from '@/lib/email/notifications'
 import { getClientProfile } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import type { Booking } from '@/types/booking'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function POST(request: NextRequest) {
+  await ensureServerSession()
   try {
-    const { booking }: { booking: Booking } = await request.json()
+    const { booking: requested }: { booking?: Booking } = await request.json()
 
-    if (!booking) {
-      return NextResponse.json({ error: 'Booking data is required' }, { status: 400 })
-    }
+    const access = await bookingForCaller(requested?.id, 'contractor')
+    if ('response' in access) return access.response
+    const booking = access.booking
 
     // Fetch required data
     const [client, contractor, services] = await Promise.all([

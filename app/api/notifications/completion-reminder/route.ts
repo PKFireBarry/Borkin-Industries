@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { bookingForCaller } from '@/lib/auth/api-guard'
 import { sendBookingCompletionReminder } from '@/lib/notifications/completion-reminders'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function POST(request: NextRequest) {
+  await ensureServerSession()
   try {
     const { bookingId, reminderNumber = 1 } = await request.json()
 
-    if (!bookingId) {
-      return NextResponse.json({ error: 'Booking ID is required' }, { status: 400 })
-    }
+    const access = await bookingForCaller(bookingId, 'contractor')
+    if ('response' in access) return access.response
 
     const result = await sendBookingCompletionReminder({ bookingId, reminderNumber })
 

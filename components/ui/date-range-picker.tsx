@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Booking } from '@/types/booking'
+import { bookingNights } from '@/lib/booking/pricing'
+import { bookingOnDay } from '@/lib/booking/calendar'
 
 interface DateRange {
   startDate: string | null
@@ -17,6 +19,8 @@ interface DateRangePickerProps {
   unavailableDates?: string[]
   bookings?: Booking[]
   compact?: boolean
+  /** Count the range in nights, for overnight stays. */
+  nightly?: boolean
 }
 
 interface EndDatePickerProps {
@@ -33,7 +37,7 @@ const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ]
 
-export function DateRangePicker({ value, onChange, minDate, className = '', unavailableDates = [], bookings = [], compact = false }: DateRangePickerProps) {
+export function DateRangePicker({ value, onChange, minDate, className = '', unavailableDates = [], bookings = [], compact = false, nightly = false }: DateRangePickerProps) {
   const getInitialDate = () => {
     if (value.startDate) {
       const d = new Date(value.startDate + 'T00:00:00')
@@ -52,13 +56,7 @@ export function DateRangePicker({ value, onChange, minDate, className = '', unav
   const unavailableSet = new Set(unavailableDates)
   const getDayBookings = (isoDate: string) => {
     return (bookings || []).filter(b => {
-      const bookingStart = new Date(b.startDate)
-      const bookingEnd = new Date(b.endDate)
-      const checkDate = new Date(isoDate)
-      bookingStart.setUTCHours(0, 0, 0, 0)
-      bookingEnd.setUTCHours(0, 0, 0, 0)
-      checkDate.setUTCHours(0, 0, 0, 0)
-      return checkDate >= bookingStart && checkDate <= bookingEnd
+      return bookingOnDay(b, isoDate)
     })
   }
 
@@ -231,6 +229,7 @@ export function DateRangePicker({ value, onChange, minDate, className = '', unav
           <button
             type="button"
             onClick={goToPreviousMonth}
+            aria-label="Previous month"
             className={`${compact ? 'h-8 w-8 rounded-lg' : 'h-10 w-10 rounded-xl'} flex items-center justify-center border border-slate-200 p-0 transition-colors hover:border-purple-200 hover:bg-purple-50 hover:text-purple-600`}
           >
             <ChevronLeft className={compact ? 'h-4 w-4' : 'h-5 w-5'} />
@@ -243,6 +242,7 @@ export function DateRangePicker({ value, onChange, minDate, className = '', unav
           <button
             type="button"
             onClick={goToNextMonth}
+            aria-label="Next month"
             className={`${compact ? 'h-8 w-8 rounded-lg' : 'h-10 w-10 rounded-xl'} flex items-center justify-center border border-slate-200 p-0 transition-colors hover:border-purple-200 hover:bg-purple-50 hover:text-purple-600`}
           >
             <ChevronRight className={compact ? 'h-4 w-4' : 'h-5 w-5'} />
@@ -351,7 +351,8 @@ export function DateRangePicker({ value, onChange, minDate, className = '', unav
                   const end = parseDate(value.endDate)
                   const diffTime = Math.abs(end.getTime() - start.getTime())
                   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1
-                  return `${diffDays} day${diffDays !== 1 ? 's' : ''}`
+                  const count = nightly ? bookingNights(diffDays) : diffDays
+                  return `${count} ${nightly ? 'night' : 'day'}${count !== 1 ? 's' : ''}`
                 })()}
               </p>
             </div>
@@ -523,6 +524,7 @@ export function EndDatePicker({ startDate, endDate, onChange, minDate, className
           <button
             type="button"
             onClick={goToPreviousMonth}
+            aria-label="Previous month"
             className="h-10 w-10 p-0 hover:bg-purple-50 hover:text-purple-600 rounded-xl flex items-center justify-center transition-colors border border-slate-200 hover:border-purple-200"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -535,6 +537,7 @@ export function EndDatePicker({ startDate, endDate, onChange, minDate, className
           <button
             type="button"
             onClick={goToNextMonth}
+            aria-label="Next month"
             className="h-10 w-10 p-0 hover:bg-purple-50 hover:text-purple-600 rounded-xl flex items-center justify-center transition-colors border border-slate-200 hover:border-purple-200"
           >
             <ChevronRight className="h-5 w-5" />

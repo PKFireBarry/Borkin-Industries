@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@clerk/nextjs/server'
 import { validateCoupon } from '@/lib/firebase/coupons'
+import { ensureServerSession } from '@/lib/firebase/server-session'
 
 export async function POST(request: NextRequest) {
+  await ensureServerSession()
   try {
     const { userId } = await auth()
     

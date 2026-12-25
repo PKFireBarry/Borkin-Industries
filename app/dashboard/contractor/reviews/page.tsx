@@ -1,5 +1,6 @@
 "use client"
 
+import { plural } from '@/lib/plural'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useRequireRole } from '../../use-require-role'
@@ -156,7 +157,7 @@ function FeedbackForm({ review, contractorId, onFeedbackSaved }: {
 
   if (!showForm) {
     return (
-      <div className="mt-auto hidden border-t border-slate-200 pt-4 sm:block">
+      <div className="mt-auto border-t border-slate-200 pt-4">
         <Button
           variant="outline"
           onClick={() => setShowForm(true)}
@@ -524,9 +525,9 @@ function ContractorReviewsPageContent() {
             meta={
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
-                  <Badge className="border-blue-200 bg-blue-100 text-blue-700">{totalReviews} reviews</Badge>
+                  <Badge className="border-blue-200 bg-blue-100 text-blue-700">{plural(totalReviews, 'review')}</Badge>
                   <Badge className="border-green-200 bg-green-100 text-green-700">{responseRate.toFixed(0)}% response rate</Badge>
-                  <Badge className="border-purple-200 bg-purple-100 text-purple-700">{fiveStarReviews} five-star reviews</Badge>
+                  <Badge className="border-purple-200 bg-purple-100 text-purple-700">{plural(fiveStarReviews, 'five-star review')}</Badge>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <TabsList className="grid h-11 w-full grid-cols-4 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm sm:h-12">
@@ -610,7 +611,7 @@ function ContractorReviewsPageContent() {
                     key={review.bookingId || index}
                     ref={index === 0 ? firstReviewCardRef : undefined}
                     data-contractor-review-slide="true"
-                    className="flex h-[var(--rail-card-height,26rem)] w-[76vw] min-w-[16.25rem] max-w-[17.5rem] shrink-0 snap-center snap-always flex-col rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:h-full sm:w-auto sm:min-w-0 sm:max-w-none"
+                    className="flex min-h-[var(--rail-card-height,26rem)] w-[76vw] min-w-[16.25rem] max-w-[17.5rem] shrink-0 snap-center snap-always flex-col rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:h-full sm:min-h-0 sm:w-auto sm:min-w-0 sm:max-w-none"
                   >
                     <CardHeader className="pb-3 sm:pb-4">
                       <div className="flex items-start gap-3">

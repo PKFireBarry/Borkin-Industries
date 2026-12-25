@@ -1,4 +1,5 @@
 'use client'
+import { billedUnits, bookingDays, discountedBase, durationText, isOvernightName, priceWithFees, rateSuffix, serviceTotal, withUnit } from '@/lib/booking/pricing'
 import { useState, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -8,6 +9,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Calendar, X, Plus, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { localDay } from '@/lib/booking/calendar'
 
 interface BookingService {
   serviceId: string
@@ -69,11 +72,14 @@ interface AdminBookingsClientProps {
   services: PlatformService[]
   clients: ClientData[]
   contractors: ContractorData[]
+  coupons?: CouponRule[]
 }
+
+type CouponRule = { code: string; type: string; value: number }
 
 function formatDate(date: Date | string | { seconds: number, nanoseconds: number } | null) {
   if (!date) return '-'
-  if (typeof date === 'string') return new Date(date).toLocaleDateString()
+  if (typeof date === 'string') return localDay(date)?.toLocaleDateString() ?? '-'
   if (date instanceof Date) return date.toLocaleDateString()
   if ('seconds' in date && 'nanoseconds' in date) {
     return new Date(date.seconds * 1000).toLocaleDateString()
@@ -81,16 +87,70 @@ function formatDate(date: Date | string | { seconds: number, nanoseconds: number
   return '-'
 }
 
-function calculateFeeBreakdown(services: BookingService[]) {
-  const baseAmountCents = services.reduce((sum, s) => sum + s.price, 0)
-  const baseAmountDollars = baseAmountCents / 100
-  const platformFee = baseAmountDollars * 0.05
-  const stripeFee = baseAmountDollars * 0.029 + 0.30
-  const totalAmount = baseAmountDollars + platformFee + stripeFee
-  return { baseAmountCents, baseAmountDollars, platformFee, stripeFee, totalAmount }
+// Same sums the server uses: daily services count every day, then the coupon.
+function calculateFeeBreakdown(
+  services: BookingService[],
+  booking: Booking | null,
+  coupons: CouponRule[],
+  unchanged: boolean,
+) {
+  const days = booking
+    ? Number(booking.numberOfDays) || bookingDays(String(booking.startDate || ''), String(booking.endDate || '')) || 1
+    : 1
+  const billed = unchanged ? services : services.map(withUnit)
+  const originalCents = serviceTotal(billed, days)
+  const coupon = coupons.find((c) => c.code === booking?.couponCode)
+  const base = discountedBase(originalCents, billedUnits(billed, days), coupon, {
+    couponCode: booking?.couponCode as string | undefined,
+    couponDiscount: booking?.couponDiscount as number | undefined,
+  })
+  const priced = priceWithFees(base)
+  // Until something is edited, show what the booking was actually priced at.
+  const stored = (value: unknown, cents: number) => (unchanged && typeof value === 'number' ? value : cents / 100)
+  return {
+    duration: durationText(billed, days),
+    originalAmount: originalCents / 100,
+    baseAmountDollars: stored(booking?.baseServiceAmount, priced.base),
+    platformFee: stored(booking?.platformFee, priced.platformFee),
+    stripeFee: stored(booking?.stripeFee, priced.stripeFee),
+    totalAmount: stored(booking?.paymentAmount, priced.total),
+  }
 }
 
-export default function AdminBookingsClient({ bookings: initialBookings, services: platformServices, clients, contractors }: AdminBookingsClientProps) {
+function petNames(booking: Booking, clients: ClientData[]) {
+  const ids = Array.isArray(booking.petIds) ? booking.petIds : booking.petIds ? [booking.petIds] : []
+  const pets = (clients.find((c) => c.id === booking.clientId)?.pets as { id: string; name: string }[] | undefined) ?? []
+  return ids.map((id) => pets.find((pet) => pet.id === id)?.name || id).join(', ') || 'None listed'
+}
+
+/** Keeps what is typed as it is typed, and tidies it to two decimals on the way out. */
+function PriceInput({ label, cents, onChange }: { label: string; cents: number; onChange: (cents: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  return (
+    <Input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={label}
+      className="h-10 w-24 px-2 text-right text-base sm:h-8 sm:text-sm"
+      value={typed ?? (cents / 100).toFixed(2)}
+      onFocus={e => {
+        setTyped((cents / 100).toFixed(2))
+        const box = e.currentTarget
+        requestAnimationFrame(() => box.select())
+      }}
+      onChange={e => {
+        const text = e.target.value.replace(/[$,\s]/g, '')
+        if (!/^\d{0,6}(\.\d{0,2})?$/.test(text)) return
+        setTyped(text)
+        onChange(Math.round((parseFloat(text) || 0) * 100))
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  )
+}
+
+export default function AdminBookingsClient({ bookings: initialBookings, services: platformServices, clients, contractors, coupons = [] }: AdminBookingsClientProps) {
   const [bookings, setBookings] = useState(initialBookings)
   const [clientFilter, setClientFilter] = useState('')
   const [contractorFilter, setContractorFilter] = useState('')
@@ -111,7 +171,10 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
     return JSON.stringify(editedServices) !== JSON.stringify(selectedBooking.services)
   }, [editedServices, selectedBooking])
 
-  const liveFees = useMemo(() => calculateFeeBreakdown(editedServices), [editedServices])
+  const liveFees = useMemo(
+    () => calculateFeeBreakdown(editedServices, selectedBooking, coupons, !hasChanges),
+    [editedServices, selectedBooking, coupons, hasChanges],
+  )
 
   const serviceMap = useMemo(() => new Map(platformServices.map(s => [s.id, s])), [platformServices])
 
@@ -122,15 +185,14 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
     if (dateFilter) {
       const dateToCheck = b.startDate || b.date
       const d = typeof dateToCheck === 'string'
-        ? new Date(dateToCheck)
+        ? localDay(dateToCheck)
         : dateToCheck instanceof Date
           ? dateToCheck
           : typeof dateToCheck === 'object' && dateToCheck !== null && 'seconds' in dateToCheck
             ? new Date(dateToCheck.seconds * 1000)
             : null
       if (!d) return false
-      const filterDate = new Date(dateFilter)
-      if (d.toDateString() !== filterDate.toDateString()) return false
+      if (d.toDateString() !== localDay(dateFilter)?.toDateString()) return false
     }
     if (search) {
       const s = search.toLowerCase()
@@ -156,13 +218,8 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
     setSaveError('')
   }
 
-  function updateServicePrice(index: number, newPrice: string) {
-    setEditedServices(prev => {
-      const updated = [...prev]
-      const cents = Math.round(parseFloat(newPrice || '0') * 100)
-      updated[index] = { ...updated[index], price: isNaN(cents) ? 0 : cents }
-      return updated
-    })
+  function updateServicePrice(index: number, cents: number) {
+    setEditedServices(prev => prev.map((svc, i) => (i === index ? { ...svc, price: cents } : svc)))
   }
 
   function removeService(index: number) {
@@ -193,8 +250,8 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
       })
 
       if (!res.ok) {
-        const data = await res.json()
-        throw new Error(data.error || 'Failed to save')
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || 'The new price could not be saved. Please try again.')
       }
 
       const data = await res.json()
@@ -207,8 +264,10 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
           services: editedServices,
           paymentAmount: data.booking.paymentAmount,
           baseServiceAmount: data.booking.baseServiceAmount,
+          couponDiscount: data.booking.couponDiscount ?? b.couponDiscount,
           platformFee: data.booking.platformFee,
           stripeFee: data.booking.stripeFee,
+          paymentIntentId: data.booking.paymentIntentId ?? b.paymentIntentId,
           displayAmount: data.booking.paymentAmount.toFixed(2)
         }
       }))
@@ -225,6 +284,11 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
       } : null)
 
       closeModal()
+      if (data.emailsSent) {
+        toast.success('Price saved. The owner and the sitter have been emailed.')
+      } else {
+        toast.warning('Price saved, but the emails about it did not all go out. Please let the owner and the sitter know.')
+      }
     } catch (err: any) {
       setSaveError(err.message || 'Failed to save changes')
     } finally {
@@ -299,7 +363,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
           </div>
 
           {/* Results */}
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto lg:max-h-[max(14rem,calc(100vh-30rem))] lg:overflow-y-auto">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -381,7 +445,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
       {/* Detail Modal */}
       <Dialog open={!!selectedBooking} onOpenChange={open => { if (!open) closeModal() }}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="w-[calc(100vw-1rem)] max-w-2xl px-4 sm:px-6 lg:max-w-5xl [&>*]:min-w-0">
           {selectedBooking && (
             <>
               <DialogHeader>
@@ -391,9 +455,9 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="space-y-4">
+              <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6 lg:gap-y-3 lg:space-y-0">
                 {/* Status & basic info */}
-                <div className="grid grid-cols-2 gap-4 text-sm">
+                <div className="grid grid-cols-2 gap-4 text-sm lg:col-start-1 lg:gap-3">
                   <div>
                     <span className="text-muted-foreground">Status</span>
                     <div className="mt-1">
@@ -424,19 +488,19 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                   </div>
                   {selectedBooking.petIds && (
                     <div className="col-span-2">
-                      <span className="text-muted-foreground">Pet IDs</span>
-                      <div className="mt-1 font-mono text-xs">
-                        {Array.isArray(selectedBooking.petIds) ? selectedBooking.petIds.join(', ') : selectedBooking.petIds}
+                      <span className="text-muted-foreground">Pets</span>
+                      <div className="mt-1">
+                        {petNames(selectedBooking, clients)}
                       </div>
                     </div>
                   )}
                 </div>
 
                 {/* Services table */}
-                <div>
+                <div className="lg:col-start-2 lg:row-span-4 lg:row-start-1">
                   <h4 className="text-sm font-semibold mb-2">Services</h4>
-                  <div className="border rounded-md overflow-hidden">
-                    <Table>
+                  <div className="border rounded-md overflow-x-auto">
+                    <Table className="max-sm:block max-sm:[&_tbody]:block max-sm:[&_td]:block max-sm:[&_td]:p-0 max-sm:[&_td:first-child]:w-full max-sm:[&_thead]:hidden max-sm:[&_tr]:flex max-sm:[&_tr]:flex-wrap max-sm:[&_tr]:items-center max-sm:[&_tr]:gap-2 max-sm:[&_tr]:p-3">
                       <TableHeader>
                         <TableRow>
                           <TableHead>Service</TableHead>
@@ -471,33 +535,30 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                                       })
                                     }}
                                   >
-                                    <SelectTrigger className="h-8 w-28">
+                                    <SelectTrigger className="h-8 w-[6.5rem] sm:w-28">
                                       <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                       <SelectItem value="one_time">One-time</SelectItem>
-                                      <SelectItem value="daily">Daily</SelectItem>
+                                      <SelectItem value="daily">{isOvernightName(svc.name) ? 'Per night' : 'Daily'}</SelectItem>
                                     </SelectContent>
                                   </Select>
                                 ) : (
-                                  <span className="text-sm">{svc.paymentType === 'daily' ? 'Daily' : 'One-time'}</span>
+                                  <span className="text-sm">{rateSuffix(withUnit(svc)) === '/night' ? 'Per night' : svc.paymentType === 'daily' ? 'Daily' : 'One-time'}</span>
                                 )}
                               </TableCell>
                               <TableCell className="text-right">
                                 {isEditable ? (
                                   <div className="flex items-center justify-end gap-1">
                                     <span className="text-muted-foreground">$</span>
-                                    <Input
-                                      type="number"
-                                      step="0.01"
-                                      min="0"
-                                      className="h-8 w-24 text-right"
-                                      value={(svc.price / 100).toFixed(2)}
-                                      onChange={e => updateServicePrice(idx, e.target.value)}
+                                    <PriceInput
+                                      label={`Price of ${platform?.name || svc.name || 'service'}`}
+                                      cents={svc.price}
+                                      onChange={cents => updateServicePrice(idx, cents)}
                                     />
                                   </div>
                                 ) : (
-                                  <span>${(svc.price / 100).toFixed(2)}{svc.paymentType === 'daily' ? '/day' : ''}</span>
+                                  <span>${(svc.price / 100).toFixed(2)}{rateSuffix(withUnit(svc))}</span>
                                 )}
                               </TableCell>
                               {isEditable && (
@@ -534,10 +595,20 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                 </div>
 
                 {/* Fee breakdown */}
-                <div className="border rounded-md p-4 space-y-2 text-sm">
+                <div className="border rounded-md p-4 space-y-2 text-sm lg:col-start-1 lg:p-3 lg:space-y-1">
                   <h4 className="font-semibold">Fee Breakdown</h4>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Base amount</span>
+                    <span className="text-muted-foreground">Services ({liveFees.duration})</span>
+                    <span>${liveFees.originalAmount.toFixed(2)}</span>
+                  </div>
+                  {liveFees.originalAmount - liveFees.baseAmountDollars > 0.005 && (
+                    <div className="flex justify-between text-green-700">
+                      <span>Coupon</span>
+                      <span>-${(liveFees.originalAmount - liveFees.baseAmountDollars).toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Sitter gets</span>
                     <span>${liveFees.baseAmountDollars.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between">
@@ -556,7 +627,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
                 {/* Coupon info */}
                 {selectedBooking.couponCode && (
-                  <div className="border rounded-md p-4 text-sm space-y-1">
+                  <div className="border rounded-md p-4 text-sm space-y-1 lg:col-start-1 lg:p-3">
                     <h4 className="font-semibold">Coupon</h4>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Code</span>
@@ -573,7 +644,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
                 {/* Stripe links */}
                 {(selectedBooking.stripeCustomerId || selectedBooking.paymentIntentId) && (
-                  <div className="flex gap-3 text-xs">
+                  <div className="flex gap-3 text-xs lg:col-start-1">
                     {selectedBooking.stripeCustomerId && (
                       <a
                         href={`https://dashboard.stripe.com/customers/${selectedBooking.stripeCustomerId}`}
@@ -599,7 +670,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
 
                 {/* Error */}
                 {saveError && (
-                  <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md">{saveError}</div>
+                  <div className="text-sm text-red-600 bg-red-50 p-3 rounded-md lg:col-span-2">{saveError}</div>
                 )}
               </div>
 

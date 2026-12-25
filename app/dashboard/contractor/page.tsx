@@ -1,4 +1,11 @@
 "use client"
+import { AutoReleaseNote } from '@/components/auto-release-note'
+import { DeclineDialog } from './components/decline-dialog'
+import { OpensAtStart } from '@/components/opens-at-start'
+import { visitHasStarted, visitStart } from '@/lib/booking/visit-start'
+import { localDay } from '@/lib/booking/calendar'
+import { sitterEarnings, waitingForPayment } from '@/lib/booking/earnings'
+import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useState } from 'react'
 import { Card, CardContent, CardTitle, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -13,7 +20,7 @@ import { RailDots } from '../components/rail-dots'
 import { StatusBadge } from '../components/status-badge'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
 import { getContractorProfile } from '@/lib/firebase/contractors'
-import { getGigsForContractor, setContractorCompleted, updateBookingStatus } from '@/lib/firebase/bookings'
+import { acceptBooking, getGigsForContractor, setContractorCompleted, updateBookingStatus } from '@/lib/firebase/bookings'
 import { getClientById } from '@/lib/firebase/client'
 import { Dialog, DialogFooter } from '@/components/ui/dialog'
 import type { Contractor } from '@/types/contractor'
@@ -28,7 +35,8 @@ import {
   Package,
 } from 'lucide-react'
 import Link from 'next/link'
-import { format, isAfter, isBefore, parseISO, subDays } from 'date-fns'
+import { format, isSameMonth } from 'date-fns'
+import { toast } from 'sonner'
 import { ModalHeader } from '../components/modal-header'
 import { ModalShell } from '../components/modal-shell'
 
@@ -36,10 +44,8 @@ interface DashboardStats {
   totalGigs: number
   completedGigs: number
   totalEarnings: number
-  upcomingGigs: number
   averageRating: number
   totalReviews: number
-  pendingPayouts: number
   thisMonthEarnings: number
 }
 
@@ -58,14 +64,14 @@ function ContractorDashboardHomeContent() {
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<{ bookingId: string; action: 'accept' | 'decline' | 'complete' } | null>(null)
   const [confirmCompleteBookingId, setConfirmCompleteBookingId] = useState<string | null>(null)
+  const [declineBookingId, setDeclineBookingId] = useState<string | null>(null)
+  const [payout, setPayout] = useState<{ label: string; ready: boolean } | null>(null)
   const [stats, setStats] = useState<DashboardStats>({
     totalGigs: 0,
     completedGigs: 0,
     totalEarnings: 0,
-    upcomingGigs: 0,
     averageRating: 0,
     totalReviews: 0,
-    pendingPayouts: 0,
     thisMonthEarnings: 0
   })
 
@@ -78,6 +84,23 @@ function ContractorDashboardHomeContent() {
         // Fetch contractor profile
         const contractorProfile = await getContractorProfile(user!.id)
         setProfile(contractorProfile)
+
+        if (contractorProfile?.stripeAccountId) {
+          fetch('/api/stripe/list-payment-methods', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ stripeAccountId: contractorProfile.stripeAccountId }),
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (!data) return
+              setPayout({
+                ready: !!data.accountStatus?.payoutsEnabled,
+                label: data.payoutMethod ? `${data.payoutMethod.brand} •••• ${data.payoutMethod.last4}` : 'No bank account yet',
+              })
+            })
+            .catch(() => {})
+        }
 
         // Fetch bookings/gigs
         const contractorBookings = await getGigsForContractor(user!.id)
@@ -119,30 +142,19 @@ function ContractorDashboardHomeContent() {
 
         // Calculate stats
         const now = new Date()
-        const thirtyDaysAgo = subDays(now, 30)
         const completedGigs = enhancedBookings.filter(b => b.status === 'completed').length
         const totalEarnings = enhancedBookings
           .filter(b => b.status === 'completed' && b.paymentStatus === 'paid')
-          .reduce((sum, b) => sum + (b.netPayout || b.paymentAmount || 0), 0)
+          .reduce((sum, b) => sum + sitterEarnings(b), 0)
         
         const thisMonthEarnings = enhancedBookings
           .filter(b => {
             if (b.status !== 'completed' || b.paymentStatus !== 'paid') return false
-            const bookingDate = b.startDate ? parseISO(b.startDate) : null
-            return bookingDate && isAfter(bookingDate, thirtyDaysAgo)
+            const bookingDate = localDay(b.startDate)
+            return bookingDate && isSameMonth(bookingDate, now)
           })
-          .reduce((sum, b) => sum + (b.netPayout || b.paymentAmount || 0), 0)
+          .reduce((sum, b) => sum + sitterEarnings(b), 0)
         
-        const upcomingGigs = enhancedBookings.filter(b => {
-          if (b.status === 'cancelled' || b.status === 'completed') return false
-          const bookingDate = b.startDate ? parseISO(b.startDate) : null
-          return bookingDate && isAfter(bookingDate, now)
-        }).length
-
-        const pendingPayouts = enhancedBookings.filter(b => 
-          b.status === 'completed' && b.paymentStatus === 'pending'
-        ).length
-
         // Calculate average rating
         const ratings = contractorProfile?.ratings || []
         const averageRating = ratings.length > 0 
@@ -153,10 +165,8 @@ function ContractorDashboardHomeContent() {
           totalGigs: enhancedBookings.length,
           completedGigs,
           totalEarnings,
-          upcomingGigs,
           averageRating,
           totalReviews: ratings.length,
-          pendingPayouts,
           thisMonthEarnings
         })
 
@@ -212,7 +222,7 @@ function ContractorDashboardHomeContent() {
   const handleDashboardAccept = async (bookingId: string) => {
     setActionLoading({ bookingId, action: 'accept' })
     try {
-      await updateBookingStatus(bookingId, 'approved')
+      await acceptBooking(bookingId)
 
       const approvedGig = bookings.find((booking) => booking.id === bookingId)
       if (approvedGig) {
@@ -248,6 +258,7 @@ function ContractorDashboardHomeContent() {
       await refreshDashboardBookings()
     } catch (error) {
       console.error('Error accepting booking from dashboard:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to accept gig', { duration: 10000 })
     } finally {
       setActionLoading(null)
     }
@@ -320,23 +331,26 @@ function ContractorDashboardHomeContent() {
     }
   }
 
-  const now = new Date()
   const recentBookings = bookings
     .filter(b => b.status === 'completed')
     .sort((a, b) => new Date(b.startDate || b.createdAt || 0).getTime() - new Date(a.startDate || a.createdAt || 0).getTime())
     .slice(0, 3)
 
-  const upcomingBookings = bookings
-    .filter(b => {
-      if (b.status === 'cancelled' || b.status === 'completed') return false
-      const bookingDate = b.startDate ? parseISO(b.startDate) : null
-      return bookingDate && isAfter(bookingDate, now)
-    })
-    .sort((a, b) => new Date(a.startDate || 0).getTime() - new Date(b.startDate || 0).getTime())
-    .slice(0, 3)
+  // Marked complete by the sitter, and not paid yet.
+  const pendingPayouts = bookings.filter(waitingForPayment).length
 
-  const displayBookings = upcomingBookings.length > 0 ? upcomingBookings : recentBookings
-  const bookingsTitle = upcomingBookings.length > 0 ? 'Upcoming Gigs' : 'Recent Gigs'
+  // An accepted gig stays until it is paid: the ones to mark complete, then what's
+  // coming up, then the ones waiting on the pet owner.
+  const stage = (b: EnhancedBooking) => (waitingForPayment(b) ? 2 : b.status === 'approved' && visitHasStarted(b) ? 0 : 1)
+  const active = bookings
+    .filter(b => b.status === 'approved' || (b.status === 'pending' && !visitHasStarted(b)))
+    .sort((a, b) => stage(a) - stage(b) || (visitStart(a)?.getTime() ?? 0) - (visitStart(b)?.getTime() ?? 0))
+  const at = (wanted: number) => active.filter(b => stage(b) === wanted)
+  const activeBookings = [...at(0), ...at(1).slice(0, 3), ...at(2)]
+
+  const displayBookings = activeBookings.length > 0 ? activeBookings : recentBookings
+  const bookingsTitle =
+    activeBookings.length === 0 ? 'Recent Gigs' : activeBookings.every(b => stage(b) === 1) ? 'Upcoming Gigs' : 'Current Gigs'
   const firstName = profile?.name?.split(' ')[0] || user?.firstName || 'there'
 
   const recentReviews = (profile?.ratings || [])
@@ -354,8 +368,8 @@ function ContractorDashboardHomeContent() {
   const formatSafeDate = (dateString: string | undefined | null, fallback: string = 'Date not available') => {
     if (!dateString) return fallback
     try {
-      const date = new Date(dateString)
-      if (isNaN(date.getTime())) return fallback
+      const date = localDay(dateString)
+      if (!date) return fallback
       return format(date, 'MMM d, yyyy')
     } catch (error) {
       console.warn('Invalid date format:', dateString, error)
@@ -407,8 +421,9 @@ function ContractorDashboardHomeContent() {
 
   return (
     <DashboardPageShell className="bg-gradient-to-br from-slate-50 via-white to-blue-50/70">
-      <DashboardPageContent className="space-y-6 pb-12 lg:space-y-8">
+      <DashboardPageContent className="space-y-6 pb-12 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:space-y-0 lg:pb-4">
         <DashboardPageHeader
+          className="lg:col-span-3"
           variant="summary"
           title={`Welcome back, ${firstName}`}
           description="Review recent gigs, payout readiness, and client feedback from one contractor dashboard."
@@ -418,21 +433,21 @@ function ContractorDashboardHomeContent() {
               <Badge className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary hover:bg-primary/10">
                 Contractor dashboard
               </Badge>
-              <Badge className="border-green-200 bg-green-100 text-green-700">{stats.pendingPayouts} pending payouts</Badge>
+              <Badge className="border-green-200 bg-green-100 text-green-700">{plural(pendingPayouts, 'pending payout')}</Badge>
             </>
           }
           meta={
             <div className="flex flex-wrap gap-2">
-              <Badge className="border-blue-200 bg-blue-100 text-blue-700">{stats.totalGigs} gigs</Badge>
+              <Badge className="border-blue-200 bg-blue-100 text-blue-700">{plural(stats.totalGigs, 'gig')}</Badge>
               <Badge className="border-green-200 bg-green-100 text-green-700">{formatCurrency(stats.totalEarnings)} earned</Badge>
-              <Badge className="border-purple-200 bg-purple-100 text-purple-700">{stats.totalReviews} reviews</Badge>
+              <Badge className="border-purple-200 bg-purple-100 text-purple-700">{plural(stats.totalReviews, 'review')}</Badge>
               <Badge className="border-amber-200 bg-amber-100 text-amber-700">{formatCurrency(stats.thisMonthEarnings)} this month</Badge>
             </div>
           }
         />
 
         {/* Recent Gigs Section */}
-        <Card className="border border-slate-200 bg-white shadow-sm">
+        <Card className="border border-slate-200 bg-white shadow-sm lg:max-h-[calc(100vh-13rem)] lg:overflow-y-auto">
           <CardHeader className="pb-3 sm:pb-4">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base font-bold text-slate-900 sm:text-xl">
@@ -501,7 +516,7 @@ function ContractorDashboardHomeContent() {
                             <div className="rounded-lg bg-green-50 px-2 py-1.5 ring-1 ring-green-200">
                               <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-green-700">Earnings</div>
                               <div className="mt-1 font-medium text-slate-900">
-                                {formatCurrency(booking.netPayout || booking.paymentAmount || 0)}
+                                {formatCurrency(sitterEarnings(booking))}
                               </div>
                             </div>
                             <div className="rounded-lg bg-purple-50 px-2 py-1.5 ring-1 ring-purple-200">
@@ -554,7 +569,7 @@ function ContractorDashboardHomeContent() {
                                   onClick={(event) => {
                                     event.preventDefault()
                                     event.stopPropagation()
-                                    handleDashboardDecline(booking.id)
+                                    setDeclineBookingId(booking.id)
                                   }}
                                   disabled={actionLoading?.bookingId === booking.id}
                                   className="w-full justify-center border-red-200 bg-red-50/60 text-red-600 hover:border-red-300 hover:bg-red-50"
@@ -563,6 +578,7 @@ function ContractorDashboardHomeContent() {
                                 </Button>
                               </div>
                             ) : booking.status === 'approved' && !booking.contractorCompleted ? (
+                              <div>
                               <Button
                                 type="button"
                                 variant="petCta"
@@ -572,11 +588,13 @@ function ContractorDashboardHomeContent() {
                                     event.stopPropagation()
                                     setConfirmCompleteBookingId(booking.id)
                                   }}
-                                  disabled={actionLoading?.bookingId === booking.id}
+                                  disabled={actionLoading?.bookingId === booking.id || !visitHasStarted(booking)}
                                   className="w-full justify-center"
                                 >
                                 {actionLoading?.bookingId === booking.id && actionLoading.action === 'complete' ? 'Marking Complete...' : 'Mark Complete'}
                               </Button>
+                              <OpensAtStart booking={booking} />
+                              </div>
                             ) : booking.status === 'approved' && booking.contractorCompleted ? (
                               <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-medium text-blue-700">
                                 Awaiting client confirmation
@@ -594,7 +612,7 @@ function ContractorDashboardHomeContent() {
               <EmptyState
                 icon={<Package className="h-14 w-14 text-slate-400" />}
                 title="No gigs yet"
-                description={upcomingBookings.length === 0 && recentBookings.length === 0 ? 'Start accepting gigs to see them here.' : 'No upcoming gigs scheduled.'}
+                description="Start accepting gigs to see them here."
                 className="py-12"
               >
                 <Link href="/dashboard/contractor/gigs">
@@ -607,6 +625,17 @@ function ContractorDashboardHomeContent() {
             )}
           </CardContent>
         </Card>
+
+        <DeclineDialog
+          open={!!declineBookingId}
+          busy={actionLoading?.action === 'decline'}
+          onClose={() => setDeclineBookingId(null)}
+          onConfirm={async () => {
+            if (!declineBookingId) return
+            await handleDashboardDecline(declineBookingId)
+            setDeclineBookingId(null)
+          }}
+        />
 
         <Dialog open={!!confirmCompleteBookingId} onOpenChange={(open) => !open && setConfirmCompleteBookingId(null)}>
           <ModalShell maxWidth="lg" aria-labelledby="contractorDashboardCompleteTitle">
@@ -630,6 +659,7 @@ function ContractorDashboardHomeContent() {
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Only continue if you have fully completed the service. If anything is still outstanding, choose Cancel and return later.
                   </div>
+                  <AutoReleaseNote reader="sitter" />
                 </div>
               </div>
 
@@ -658,7 +688,7 @@ function ContractorDashboardHomeContent() {
         </Dialog>
 
         {/* Main Content Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:gap-8 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:contents">
           {/* Recent Reviews Card */}
           <Card className="border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg">
             <CardHeader className="pb-3 sm:pb-4">
@@ -751,7 +781,7 @@ function ContractorDashboardHomeContent() {
             </CardHeader>
             <CardContent>
               {profile?.stripeAccountId ? (
-                <div className="relative aspect-[1.586/1] max-h-[14rem] overflow-hidden rounded-[1.75rem] bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700 p-5 text-white shadow-lg ring-1 ring-white/10 sm:p-6">
+                <div className="relative min-h-[13.5rem] overflow-hidden sm:aspect-[1.586/1] sm:max-h-[14rem] rounded-[1.75rem] bg-gradient-to-br from-slate-900 via-slate-800 to-slate-700 p-5 text-white shadow-lg ring-1 ring-white/10 sm:p-6">
                   <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,_rgba(255,255,255,0.16),_transparent_35%),radial-gradient(circle_at_bottom_left,_rgba(59,130,246,0.18),_transparent_40%)]"></div>
                   <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full border border-white/10 bg-white/5"></div>
                   <div className="relative z-10 flex h-full flex-col justify-between">
@@ -759,26 +789,21 @@ function ContractorDashboardHomeContent() {
                       <div>
                         <div className="mb-4 h-10 w-14 rounded-xl border border-amber-200/50 bg-gradient-to-br from-amber-200 to-amber-500 shadow-inner"></div>
                         <p className="text-[10px] uppercase tracking-[0.18em] text-slate-300">Pending payouts</p>
-                        <p className="mt-1 text-lg font-semibold text-white sm:text-xl">{stats.pendingPayouts}</p>
+                        <p className="mt-1 text-lg font-semibold text-white sm:text-xl">{pendingPayouts}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-[10px] uppercase tracking-[0.18em] text-slate-300">Status</p>
-                        <p className="mt-1 text-sm font-semibold text-green-300">Active</p>
+                        <p className={`mt-1 text-sm font-semibold ${payout && !payout.ready ? 'text-amber-300' : 'text-green-300'}`}>
+                          {!payout ? '...' : payout.ready ? 'Active' : 'Finish setup'}
+                        </p>
                       </div>
                     </div>
 
                     <div className="space-y-4">
-                      <div>
-                        <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Account number</p>
-                        <p className="mt-2 font-mono text-lg tracking-[0.28em] text-white sm:text-xl">
-                          •••• •••• •••• ••••
-                        </p>
-                      </div>
-
                       <div className="flex items-end justify-between gap-4">
                         <div>
-                          <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Payout account</p>
-                          <p className="mt-1 text-sm font-semibold text-white">Account Connected</p>
+                          <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Payouts go to</p>
+                          <p className="mt-1 text-sm font-semibold text-white">{payout?.label ?? 'Stripe account connected'}</p>
                         </div>
                         <div className="text-right">
                           <p className="text-[10px] uppercase tracking-[0.18em] text-slate-400">Network</p>

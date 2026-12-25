@@ -19,6 +19,7 @@ import { ModalShell } from '../components/modal-shell'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { SectionHeader } from '../components/section-header'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
+import { isOvernightName } from '@/lib/booking/pricing'
 
 interface ContractorProfileModalProps {
   contractor: Contractor | null
@@ -163,10 +164,10 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
       {
         ...stepThemes[0],
         content: (
-          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 ${stepThemes[0].accent}`}>
-            <div className="flex h-full min-h-0 flex-col gap-4 sm:flex-row sm:items-start sm:gap-5">
+          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 lg:p-4 ${stepThemes[0].accent}`}>
+            <div className="flex h-full min-h-0 flex-col gap-4 sm:flex-row sm:items-start sm:gap-5 lg:flex-col lg:items-center lg:gap-3">
               <div className="relative mx-auto sm:mx-0">
-                <Avatar className="h-24 w-24 border-4 border-white shadow-lg sm:h-28 sm:w-28">
+                <Avatar className="h-24 w-24 border-4 border-white shadow-lg sm:h-28 sm:w-28 lg:h-20 lg:w-20">
                   <AvatarImage src={contractorProfileImage} alt={contractorName} className="object-cover" />
                   <AvatarFallback className="bg-primary/10 text-3xl font-bold text-primary sm:text-4xl">{contractorInitial}</AvatarFallback>
                 </Avatar>
@@ -186,7 +187,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
                   <h3 className="mt-1 text-xl font-semibold text-slate-900 sm:text-2xl">{contractorName}</h3>
                 </div>
 
-                <p className="mb-5 text-sm leading-6 text-slate-600">{contractorBio}</p>
+                <p className="mb-5 text-sm leading-6 text-slate-600 lg:mb-0">{contractorBio}</p>
 
                 <div className="space-y-2.5 pt-2 text-xs text-slate-600 sm:text-sm">
                   {contractorEmail ? (
@@ -256,7 +257,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
       {
         ...stepThemes[1],
         content: (
-          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 ${stepThemes[1].accent}`}>
+          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 lg:p-4 ${stepThemes[1].accent}`}>
             <SectionHeader
               icon={<DollarSign className="h-4 w-4" />}
               title="Services & Pricing"
@@ -275,7 +276,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
                   const serviceDescription = getServiceDescription(offering.serviceId)
 
                   return (
-                    <div key={offering.serviceId} className="rounded-xl border border-blue-100 bg-white/95 p-3.5 sm:p-4">
+                    <div key={offering.serviceId} className="rounded-xl border border-blue-100 bg-white/95 p-3.5 sm:p-4 lg:p-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex-1">
                           <h4 className="text-sm font-semibold text-slate-900 sm:text-[15px]">{getServiceName(offering.serviceId)}</h4>
@@ -287,7 +288,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
                             {(offering.price / 100).toFixed(2)}
                           </div>
                           <Badge variant="outline" className="mt-1 text-[10px]">
-                            {offering.paymentType === 'daily' ? 'per day' : 'one-time'}
+                            {offering.paymentType === 'daily' ? (isOvernightName(getServiceName(offering.serviceId)) ? 'per night' : 'per day') : 'one-time'}
                           </Badge>
                         </div>
                       </div>
@@ -304,7 +305,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
       {
         ...stepThemes[2],
         content: (
-          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 ${stepThemes[2].accent}`}>
+          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 lg:p-4 ${stepThemes[2].accent}`}>
             <SectionHeader
               icon={<Calendar className="h-4 w-4" />}
               title="Availability"
@@ -332,7 +333,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
       {
         ...stepThemes[3],
         content: validContractor.locationLat && validContractor.locationLng ? (
-          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 ${stepThemes[3].accent}`}>
+          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 lg:p-4 ${stepThemes[3].accent}`}>
             <SectionHeader
               icon={<MapPin className="h-4 w-4" />}
               title="Service Area"
@@ -340,7 +341,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
               iconWrapClassName={stepThemes[3].iconWrap}
               descriptionClassName="mt-1 text-xs text-slate-500"
             />
-            <div className="h-64 w-full overflow-hidden rounded-[1.25rem] border border-white shadow-sm sm:h-80">
+            <div className="h-64 w-full overflow-hidden rounded-[1.25rem] border border-white shadow-sm sm:h-80 lg:h-56">
               <ContractorMap
                 lat={validContractor.locationLat}
                 lng={validContractor.locationLng}
@@ -352,7 +353,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
             <p className="mt-3 text-center text-xs text-slate-600">Service area covers approximately {contractorDrivingRange} miles from base location.</p>
           </div>
         ) : (
-          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 ${stepThemes[3].accent}`}>
+          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 lg:p-4 ${stepThemes[3].accent}`}>
             <SectionHeader
               icon={<MapPin className="h-4 w-4" />}
               title="Service Area"
@@ -371,7 +372,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
       {
         ...stepThemes[4],
         content: (
-          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 ${stepThemes[4].accent}`}>
+          <div className={`h-full rounded-[1.75rem] border p-4 shadow-sm sm:p-6 lg:p-4 ${stepThemes[4].accent}`}>
             <SectionHeader
               icon={<Star className="h-4 w-4" />}
               title="Reviews & Ratings"
@@ -380,7 +381,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
               descriptionClassName="mt-1 text-xs text-slate-500"
             />
             {hasRatings ? (
-              <div className="space-y-3">
+              <div className="space-y-3 lg:max-h-40 lg:overflow-y-auto">
                 {contractorRatings.slice(0, 5).map((review, idx) => (
                   <div key={idx} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm sm:p-4">
                     <div className="mb-2 flex items-center justify-between">
@@ -413,8 +414,8 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
                 ))}
               </div>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center sm:p-8">
-                <Star className="mx-auto mb-2 h-10 w-10 text-slate-400 sm:h-12 sm:w-12" />
+              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center sm:p-8 lg:p-3">
+                <Star className="mx-auto mb-2 h-10 w-10 text-slate-400 sm:h-12 sm:w-12 lg:hidden" />
                 <p className="font-medium text-slate-600">No reviews yet</p>
                 <p className="mt-1 text-sm text-slate-500">Be the first to book and leave a review!</p>
               </div>
@@ -479,7 +480,7 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
             closeAriaLabel="Close contractor profile"
           />
 
-          <div className="min-h-0 flex-1 overflow-hidden">
+          <div className="min-h-0 flex-1 overflow-hidden lg:flex lg:flex-col">
             <div className="flex h-full min-h-0 flex-col sm:hidden">
               <div className="min-h-0 flex-1 px-4 pb-5 pt-4">
                 <div className="flex h-full min-h-0 flex-col">
@@ -506,24 +507,28 @@ export function ContractorProfileModal({ contractor, open, onClose, onBookNow, c
               />
             </div>
 
-            <div className="hidden h-full min-h-0 sm:flex sm:flex-col">
+            <div className="hidden h-full min-h-0 sm:flex sm:flex-col lg:h-auto lg:flex-1">
               <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="space-y-6 p-6">
-                  <div className="grid items-start gap-4 lg:grid-cols-2 lg:gap-5">
-                    <div className="space-y-4">
+                <div className="space-y-6 p-6 lg:space-y-0 lg:p-4">
+                  <div className="grid items-start gap-4 lg:grid-cols-4">
+                    <div className="space-y-4 [&>*]:!h-auto">
                       {steps[0].content}
+                    </div>
+                    <div className="space-y-4 [&>*]:!h-auto">
                       {steps[1].content}
+                      {steps[4].content}
+                    </div>
+                    <div className="space-y-4 [&>*]:!h-auto">
                       {steps[2].content}
                     </div>
-                    <div className="space-y-4">
+                    <div className="space-y-4 [&>*]:!h-auto">
                       {steps[3].content}
-                      {steps[4].content}
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="shrink-0 border-t border-slate-200 bg-white/95 p-6">
+              <div className="shrink-0 border-t border-slate-200 bg-white/95 p-6 lg:p-3">
                 <div className="flex flex-col gap-3 sm:flex-row">
                   <Button
                     variant="petCta"

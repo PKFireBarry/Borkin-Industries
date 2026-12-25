@@ -1,7 +1,7 @@
 import Stripe from 'stripe'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { db } from '@/firebase'
-import { sendBookingCompletedReceipt } from '@/lib/email/notifications'
+import { sendBookingCompletedReceipt, sendPaymentReleasedNotification } from '@/lib/email/notifications'
 import { getClientProfile } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
@@ -147,11 +147,16 @@ export async function captureBookingPayment(paymentIntentId: string, bookingId: 
   }
 
   const booking = bookingSnap.data() as Booking
-  const totalAmount = booking.paymentAmount || 0
+  // Record what Stripe actually charged and sent, not the figures on the record.
+  const charged = paymentIntent.amount ? paymentIntent.amount / 100 : 0
+  const sent = paymentIntent.transfer_data?.amount ? paymentIntent.transfer_data.amount / 100 : 0
+  const totalAmount = charged || booking.paymentAmount || 0
   const platformFee = booking.platformFee || (totalAmount * 0.05)
   const stripeFee = actualStripeFee || calculateStripeFeeInDollars(totalAmount)
 
-  if (booking.baseServiceAmount) {
+  if (sent) {
+    netPayout = sent
+  } else if (booking.baseServiceAmount) {
     netPayout = booking.baseServiceAmount
   } else {
     netPayout = totalAmount - platformFee - stripeFee
@@ -172,6 +177,7 @@ export async function captureBookingPayment(paymentIntentId: string, bookingId: 
       id: bookingId,
       status: 'completed',
       paymentStatus: 'paid',
+      paymentAmount: totalAmount,
       stripeFee,
       netPayout: netPayout ?? undefined,
       platformFee,
@@ -184,9 +190,11 @@ export async function captureBookingPayment(paymentIntentId: string, bookingId: 
       getAllPlatformServices(),
     ])
 
-    if (client?.email && contractor) {
-      await sendBookingCompletedReceipt(updatedBooking, client, contractor, services)
-    }
+    // Neither email can stop the other, or undo the payment.
+    await Promise.all([
+      client?.email && contractor && sendBookingCompletedReceipt(updatedBooking, client, contractor, services),
+      contractor?.email && sendPaymentReleasedNotification(updatedBooking, client, contractor, services),
+    ])
   } catch (emailError) {
     console.error('Error sending booking completion notification:', emailError)
   }

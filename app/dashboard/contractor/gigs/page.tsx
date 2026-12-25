@@ -1,10 +1,16 @@
 "use client"
+import { AutoReleaseNote } from '@/components/auto-release-note'
+import { DeclineDialog } from '../components/decline-dialog'
+import { OpensAtStart } from '@/components/opens-at-start'
+import { visitHasStarted } from '@/lib/booking/visit-start'
+import { sitterEarnings } from '@/lib/booking/earnings'
+import { formatClockTime } from '@/lib/utils'
 import { useRequireRole } from '../../use-require-role'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import { Card, CardContent, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { useUser } from '@clerk/nextjs'
-import { getGigsForContractor, updateBookingStatus, setContractorCompleted } from '@/lib/firebase/bookings'
+import { acceptBooking, getGigsForContractor, updateBookingStatus, setContractorCompleted } from '@/lib/firebase/bookings'
 import { getClientById, getPetsByIds } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { Dialog, DialogFooter } from '@/components/ui/dialog'
@@ -27,6 +33,9 @@ import { RailDots } from '../../components/rail-dots'
 import { StatusBadge } from '../../components/status-badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
+import { durationText, rateSuffix, rateText, serviceTotal } from '@/lib/booking/pricing'
+import { googleDates, localDay } from '@/lib/booking/calendar'
+import { toast } from 'sonner'
 
 // Define Gig interface directly without extending Booking
 interface Gig {
@@ -116,21 +125,7 @@ function getAppleMapsUrl(address: string, latLng?: { lat: number; lng: number } 
   return null
 }
 
-// Update getGoogleCalendarUrl to use robust local date parsing
 function getGoogleCalendarUrl(gig: Gig, clientName: string, petNames: string[], clientProfile?: { name?: string; phone?: string; address?: string; city?: string; state?: string; postalCode?: string; emergencyContact?: { name?: string; phone?: string; relationship?: string }; petCareProvider?: { name?: string; phone?: string; address?: string }; emergencyClinic?: { name?: string; phone?: string; address?: string } }): string {
-  function parseLocalDate(dateStr?: string) {
-    if (!dateStr) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-      const [datePart] = dateStr.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    return new Date(dateStr);
-  }
   const clientFullName = clientProfile?.name || clientName;
   const clientPhone = clientProfile?.phone || '';
   const clientAddress = getClientLocationLabel(clientProfile);
@@ -146,71 +141,29 @@ function getGoogleCalendarUrl(gig: Gig, clientName: string, petNames: string[], 
     gig.services && gig.services.length > 0 ? `Services: ${gig.services.map(s => s.name || s.serviceId).join(', ')}` : '',
     `Gig ID: ${gig.id}`,
   ].filter(Boolean).join('\n');
-  const startDate = parseLocalDate(gig.startDate);
-  const endDate = parseLocalDate(gig.endDate);
-  let startTime = gig.time?.startTime;
-  let endTime = gig.time?.endTime;
-  if (!startTime) startTime = '09:00';
-  if (!endTime) endTime = '17:00';
-  function toGoogleDate(date: Date, time: string) {
-    const [h, m] = time.split(':');
-    const d = new Date(date);
-    d.setHours(Number(h), Number(m), 0, 0);
-    return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-  }
-  const start = startDate ? toGoogleDate(startDate, startTime) : '';
-  const end = endDate ? toGoogleDate(endDate, endTime) : '';
   const url = new URL('https://calendar.google.com/calendar/render');
   url.searchParams.set('action', 'TEMPLATE');
   url.searchParams.set('text', title);
   url.searchParams.set('details', description);
-  if (start && end) url.searchParams.set('dates', `${start}/${end}`);
+  const dates = googleDates(gig);
+  if (dates) url.searchParams.set('dates', dates);
   return url.toString();
 }
 
 // Add robust local date range display helper
 function getGigDateTimeRange(g: Gig) {
-  function parseLocalDate(dateStr?: string) {
-    if (!dateStr) return null;
-    // If format is YYYY-MM-DD, treat as local date
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    // If ISO string, extract date part and treat as local
-    if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-      const [datePart] = dateStr.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    return new Date(dateStr);
-  }
-  const start = parseLocalDate(g.startDate);
-  const end = parseLocalDate(g.endDate);
+  const start = localDay(g.startDate);
+  const end = localDay(g.endDate);
   const startTime = g.time?.startTime;
   const endTime = g.time?.endTime;
   if (!start || !end) return '';
-  const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + startTime : ''}`;
-  const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + endTime : ''}`;
+  const startStr = `${start.toLocaleDateString()}${startTime ? ', ' + formatClockTime(startTime) : ''}`;
+  const endStr = `${end.toLocaleDateString()}${endTime ? ', ' + formatClockTime(endTime) : ''}`;
   return `${startStr} — ${endStr}`;
 }
 
 function getGigSortTimestamp(dateStr?: string) {
-  if (!dateStr) return 0
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    const [year, month, day] = dateStr.split('-').map(Number)
-    return new Date(year, month - 1, day).getTime()
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-    const [datePart] = dateStr.split('T')
-    const [year, month, day] = datePart.split('-').map(Number)
-    return new Date(year, month - 1, day).getTime()
-  }
-
-  const parsedDate = new Date(dateStr)
-  return Number.isNaN(parsedDate.getTime()) ? 0 : parsedDate.getTime()
+  return localDay(dateStr)?.getTime() ?? 0
 }
 
 function getGigPriority(gig: Gig) {
@@ -260,6 +213,7 @@ function ContractorGigsPageContent() {
   const [bookedPetsDetails, setBookedPetsDetails] = useState<Pet[]>([])
   const [cancelGigId, setCancelGigId] = useState<string | null>(null)
   const [confirmCompleteGigId, setConfirmCompleteGigId] = useState<string | null>(null)
+  const [declineGigId, setDeclineGigId] = useState<string | null>(null)
   const [cancelError, setCancelError] = useState<string | null>(null)
   const [isCancelling, setIsCancelling] = useState(false)
   const [expandedPetIndex, setExpandedPetIndex] = useState<number>(0)
@@ -503,8 +457,7 @@ function ContractorGigsPageContent() {
   const handleAccept = async (gigId: string) => {
       setActionLoading({ gigId, action: 'accept' })
     try {
-      // Update booking status to approved
-      await updateBookingStatus(gigId, 'approved')
+      await acceptBooking(gigId)
 
       // Get the booking data to send notification
       const approvedGig = gigs.find(g => g.id === gigId)
@@ -549,7 +502,7 @@ function ContractorGigsPageContent() {
       await fetchGigs()
     } catch (error) {
       console.error('Error accepting gig:', error)
-      setError('Failed to accept gig')
+      toast.error(error instanceof Error ? error.message : 'Failed to accept gig', { duration: 10000 })
     } finally {
       setActionLoading(null)
     }
@@ -709,52 +662,7 @@ function ContractorGigsPageContent() {
     }
   }
 
-  // Helper to format date(s)
-  const safeDateString = (date: string) => {
-    if (!date) return ''
-    const d = new Date(date)
-    return isNaN(d.getTime()) ? '' : d.toLocaleString()
-  }
-
-  // Update the formatDateTime function to include hours calculation if time is provided
-  const formatDateTime = (date: string | undefined, time?: { startTime?: string, endTime?: string }) => {
-    if (!date) return 'N/A';
-
-    const formattedDate = safeDateString(date);
-    if (!time) return formattedDate;
-
-    const { startTime, endTime } = time;
-    if (startTime && endTime) {
-      const hoursPerDay = calculateHours(startTime, endTime);
-      return `${formattedDate}, ${startTime} - ${endTime} (${hoursPerDay} hours)`;
-    } else if (startTime) {
-      return `${formattedDate}, ${startTime}`;
-    }
-
-    return formattedDate;
-  };
-
-  // Update the getGigDisplayDate function to include time information
-  const getGigDisplayDate = (g: Gig) => {
-    const start = g.startDate ?? g.date ?? '';
-
-    if (g.time?.startTime) {
-      return formatDateTime(start, g.time);
-    }
-
-    return safeDateString(start);
-  };
-
-  // Helper for net payout
-  const getNetPayout = (gig: Gig) => {
-    if (typeof gig.netPayout === 'number') return gig.netPayout
-    if (typeof gig.paymentAmount === 'number') {
-      const platformFee = gig.platformFee ?? gig.paymentAmount * 0.05
-      const stripeFee = gig.stripeFee ?? (gig.paymentAmount * 0.029 + 0.3)
-      return +(gig.paymentAmount - platformFee - stripeFee).toFixed(2)
-    }
-    return 0
-  }
+  const getNetPayout = (gig: Gig) => sitterEarnings(gig)
 
   // PetDetailItem helper component
   const PetDetailItem = ({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value?: string | number | null }) => (
@@ -773,19 +681,6 @@ function ContractorGigsPageContent() {
 
   // Format price for display
   // Service prices attached to booking services are stored in cents.
-  const formatPrice = (price: number, paymentType: 'one_time' | 'daily', numberOfDays: number = 1) => {
-    const normalizedPrice = price / 100
-
-    if (paymentType === 'one_time') {
-      return `$${normalizedPrice.toFixed(2)}`;
-    } else {
-      // For daily services, show total and rate
-      const dailyRate = normalizedPrice;
-      const totalPrice = dailyRate * numberOfDays;
-      return `$${dailyRate.toFixed(2)}/day × ${numberOfDays} day${numberOfDays !== 1 ? 's' : ''} = $${totalPrice.toFixed(2)}`;
-    }
-  };
-
   // Add a helper function to get service names
   const getServiceNames = (gig: Gig) => {
     if (!gig.services || gig.services.length === 0) {
@@ -812,14 +707,7 @@ function ContractorGigsPageContent() {
       return gig.paymentAmount || 0;
     }
 
-    const numberOfDays = gig.numberOfDays || 1;
-    return gig.services.reduce((total, service) => {
-      if (service.paymentType === 'daily') {
-        return total + (service.price * numberOfDays);
-      } else {
-        return total + service.price;
-      }
-    }, 0);
+    return serviceTotal(gig.services, gig.numberOfDays || 1);
   };
 
   // When detailGig is set, start loading state
@@ -918,31 +806,6 @@ function ContractorGigsPageContent() {
     }
   }, [activeDesktopPage, desktopPaginationHeight, isDesktopViewport, sortedFilteredGigs.length])
 
-  useEffect(() => {
-    if (isDesktopViewport) {
-      gigRailContainerRef.current?.style.removeProperty('--rail-card-height')
-      return
-    }
-
-    const updateMobileRailCardHeight = () => {
-      const railContainer = gigRailContainerRef.current
-      if (!railContainer) return
-
-      const topOffset = railContainer.getBoundingClientRect().top
-      const dotsAndBottomSpacing = 22
-      const nextCardHeight = Math.max(260, window.innerHeight - topOffset - dotsAndBottomSpacing)
-
-      railContainer.style.setProperty('--rail-card-height', `${nextCardHeight}px`)
-    }
-
-    const frameId = window.requestAnimationFrame(updateMobileRailCardHeight)
-    window.addEventListener('resize', updateMobileRailCardHeight)
-
-    return () => {
-      window.cancelAnimationFrame(frameId)
-      window.removeEventListener('resize', updateMobileRailCardHeight)
-    }
-  }, [isDesktopViewport, visibleGigs.length])
 
   if (!isLoaded || !isAuthorized) return null
   if (loading) {
@@ -1034,7 +897,7 @@ function ContractorGigsPageContent() {
                         data-contractor-gig-slide="true"
                         className="block w-[76vw] min-w-[16.25rem] max-w-[17.5rem] shrink-0 snap-center snap-always lg:w-auto lg:min-w-0 lg:max-w-none"
                       >
-                        <Card className="group flex h-[var(--rail-card-height,24rem)] flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg sm:h-full">
+                        <Card className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg sm:h-full">
                    {/* Header Section */}
                   <div className="flex min-h-0 flex-1 flex-col p-4 pb-4 sm:p-5 sm:pb-4 lg:p-5 lg:pb-4">
                     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -1132,8 +995,9 @@ function ContractorGigsPageContent() {
                       )}
 
                       {gig.status === 'approved' && !gig.contractorCompleted && (
+                        <div>
                         <Button
-                          disabled={actionLoading?.gigId === gig.id}
+                          disabled={actionLoading?.gigId === gig.id || !visitHasStarted(gig)}
                           onClick={() => setConfirmCompleteGigId(gig.id)}
                           variant="petCta"
                           size="pill"
@@ -1148,6 +1012,8 @@ function ContractorGigsPageContent() {
                             'Mark Complete'
                           )}
                         </Button>
+                        <OpensAtStart booking={gig} />
+                        </div>
                       )}
 
                       {gig.status === 'approved' && gig.contractorCompleted ? (
@@ -1187,7 +1053,7 @@ function ContractorGigsPageContent() {
                            <Button
                               variant="outline"
                               disabled={actionLoading?.gigId === gig.id}
-                              onClick={() => handleDecline(gig.id)}
+                              onClick={() => setDeclineGigId(gig.id)}
                               size="pillSm"
                               className="w-full justify-center border-red-200 bg-red-50/60 text-red-600 hover:border-red-300 hover:bg-red-50"
                             >
@@ -1296,7 +1162,7 @@ function ContractorGigsPageContent() {
                 closeAriaLabel="Close gig details"
               />
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-6">
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:p-4">
                 {isDetailLoading ? (
                   <div className="flex min-h-[400px] flex-col items-center justify-center py-16">
                     <div className="mb-6 rounded-full bg-primary/10 p-4">
@@ -1306,8 +1172,8 @@ function ContractorGigsPageContent() {
                     <p className="text-sm text-slate-600">Fetching gig information and client details...</p>
                   </div>
                 ) : detailGig ? (
-                  <section className="space-y-6 sm:space-y-8">
-                    <div className="flex flex-wrap items-center gap-2.5 rounded-[1.5rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm">
+                  <section className="space-y-6 sm:space-y-8 lg:grid lg:grid-cols-3 lg:items-start lg:gap-4 lg:space-y-0">
+                    <div className="flex flex-wrap items-center gap-2.5 rounded-[1.5rem] border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50 p-4 shadow-sm lg:col-span-3 lg:row-start-1 lg:p-1.5">
                       <StatusBadge status={detailGig.status} />
                       <div className={`rounded-full px-2.5 py-1 text-[11px] font-semibold sm:px-3 sm:text-sm ${detailGig.paymentStatus === 'paid'
                         ? 'bg-green-100 text-green-800'
@@ -1323,7 +1189,7 @@ function ContractorGigsPageContent() {
 
                 {/* Client Information */}
                 {clientProfile && (
-                  <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 lg:col-start-1 lg:row-start-2 lg:p-4">
                     {(() => {
                       const clientAddress = getClientLocationLabel(clientProfile)
                       const googleMapsUrl = getGoogleMapsUrl(clientAddress, clientLatLng)
@@ -1331,7 +1197,7 @@ function ContractorGigsPageContent() {
 
                       return (
                         <>
-                    <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                    <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2 lg:mb-2">
                       <span className="w-5 h-5 flex items-center justify-center">👤</span>
                       Client Information
                     </h3>
@@ -1365,7 +1231,7 @@ function ContractorGigsPageContent() {
                     </div>
 
                     {(clientProfile.emergencyContact?.name || clientProfile.petCareProvider?.name || clientProfile.emergencyClinic?.name) ? (
-                      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+                      <div className="mt-4 grid gap-3 lg:mt-3 lg:gap-2">
                         {clientProfile.emergencyContact?.name ? (
                           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900">
                             <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-600">Emergency Contact</p>
@@ -1436,7 +1302,7 @@ function ContractorGigsPageContent() {
                 )}
                 {/* Map Section */}
                 {(contractorLatLng && clientLatLng) && (
-                  <div className="w-full h-48 sm:h-64 mb-2 relative rounded-xl overflow-hidden border border-slate-200">
+                  <div className="w-full h-48 sm:h-64 mb-2 lg:mt-3 lg:h-32 relative rounded-xl overflow-hidden border border-slate-200">
                     <ContractorMap
                       lat={contractorLatLng.lat}
                       lng={contractorLatLng.lng}
@@ -1457,14 +1323,14 @@ function ContractorGigsPageContent() {
                   </div>
                 )}
                 {/* Service Details & Payment */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6">
-                  <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2">
+                <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:p-4">
+                  <h3 className="text-lg font-semibold text-slate-900 mb-4 flex items-center gap-2 lg:mb-2">
                     <Package className="w-5 h-5 text-primary" />
                     Service Details & Payment
                   </h3>
 
                   {/* Service Overview */}
-                  <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4 mb-4">
+                  <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4 mb-4 lg:mb-2 lg:p-2.5">
                     <div className="space-y-3">
                       <div className="flex items-start gap-3">
                         <Package className="w-5 h-5 text-primary mt-0.5 flex-shrink-0" />
@@ -1476,23 +1342,23 @@ function ContractorGigsPageContent() {
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="w-5 h-5 flex items-center justify-center flex-shrink-0">📅</span>
-                        <span className="text-slate-700">{detailGig.numberOfDays} day{detailGig.numberOfDays !== 1 ? 's' : ''}</span>
+                        <span className="text-slate-700">{durationText(detailGig.services, detailGig.numberOfDays || 1)}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-4">
+                  <div className="space-y-4 lg:space-y-2">
                     {/* Service Items */}
                     {detailGig.services && detailGig.services.length > 0 ? detailGig.services.map((service, idx) => (
-                      <div key={idx} className="flex flex-col sm:flex-row sm:justify-between sm:items-center bg-slate-50 rounded-xl px-3 sm:px-4 py-3 gap-2">
+                      <div key={idx} className="flex flex-col sm:flex-row sm:justify-between sm:items-center bg-slate-50 rounded-xl px-3 sm:px-4 py-3 gap-2 lg:py-1.5">
                         <div className="flex flex-col">
                           <span className="font-semibold text-sm sm:text-base text-slate-900 break-words">{service.name || service.serviceId}</span>
                           <span className="text-xs sm:text-sm text-slate-600">
-                            {service.paymentType === 'one_time' ? 'One-time payment' : 'Daily rate'}
+                            {service.paymentType === 'one_time' ? 'One-time payment' : rateSuffix(service) === '/night' ? 'Nightly rate' : 'Daily rate'}
                           </span>
                         </div>
                         <div className="text-left sm:text-right">
-                          <span className="font-bold text-base sm:text-lg text-slate-900 break-words">{formatPrice(service.price, service.paymentType, detailGig.numberOfDays || 1)}</span>
+                          <span className="font-bold text-base sm:text-lg text-slate-900 break-words">{rateText(service, detailGig.numberOfDays || 1)}</span>
                         </div>
                       </div>
                     )) : (
@@ -1500,7 +1366,7 @@ function ContractorGigsPageContent() {
                     )}
 
                     {/* Payment Summary with Collapsible Breakdown */}
-                    <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4">
+                    <div className="bg-gradient-to-r from-slate-50 to-slate-100 rounded-xl p-4 lg:p-2.5">
                       {/* Coupon Information */}
                       {detailGig.couponCode && (
                         <div className="mb-3 p-3 bg-gradient-to-r from-green-50 to-emerald-50 rounded-lg border border-green-200">
@@ -1539,7 +1405,7 @@ function ContractorGigsPageContent() {
                 </div>
                 {/* Pet Information */}
                 {bookedPetsDetails.length > 0 && (
-                  <div className="space-y-4">
+                  <div className="space-y-4 lg:col-start-3 lg:row-span-2 lg:row-start-2">
                     <div className="flex items-center gap-3">
                       <div className="flex items-center justify-center w-8 h-8 bg-gradient-to-br from-amber-100 to-orange-100 rounded-lg flex-shrink-0">
                         <PawPrint className="w-4 h-4 text-amber-600" />
@@ -1559,7 +1425,7 @@ function ContractorGigsPageContent() {
                               onClick={() => setExpandedPetIndex(isExpanded ? -1 : index)}
                             >
                               <Avatar className="w-12 h-12 sm:w-14 sm:h-14 border-2 border-white shadow-md ring-2 ring-slate-200/60 flex-shrink-0">
-                                <AvatarImage src={pet.photoUrl || '/avatars/default-pet.png'} alt={pet.name} className="object-cover" />
+                                <AvatarImage src={pet.photoUrl || ''} alt={pet.name} className="object-cover" />
                                 <AvatarFallback className="bg-gradient-to-br from-amber-100 to-orange-100 text-amber-700 text-base sm:text-lg font-semibold">
                                   {pet.name ? pet.name[0].toUpperCase() : 'P'}
                                 </AvatarFallback>
@@ -1603,7 +1469,7 @@ function ContractorGigsPageContent() {
                             </button>
                             {isExpanded && (
                               <div className="px-3 sm:px-5 pb-4 sm:pb-5 pt-2 border-t border-slate-200/60 bg-white/50 rounded-b-xl">
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-3 mt-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 sm:gap-x-6 gap-y-3 mt-3 lg:grid-cols-1">
                                   <PetDetailItem icon={Pill} label="Medications" value={pet.medications} />
                                   <PetDetailItem icon={Utensils} label="Food" value={pet.food} />
                                   <PetDetailItem icon={Clock} label="Food Schedule" value={pet.foodSchedule} />
@@ -1622,14 +1488,14 @@ function ContractorGigsPageContent() {
                 )}
                 {/* Review */}
                 {detailGig.review && (
-                  <div className="border-b pb-4">
+                  <div className="border-b pb-4 lg:col-span-3 lg:border-0 lg:pb-0">
                     <div className="text-xs text-muted-foreground mb-2 font-semibold">Review</div>
                     <div className="text-sm">Rating: <span className="font-bold">{detailGig.review.rating}</span></div>
                     {detailGig.review.comment && <div className="text-sm mt-1">"{detailGig.review.comment}"</div>}
                   </div>
                 )}
                 {/* Booking ID & Calendar */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t pt-4 mt-2">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t pt-4 mt-2 lg:col-start-1 lg:row-start-3 lg:mt-0 lg:pt-2">
                   <div>
                     <span className="text-xs text-muted-foreground">Booking ID</span>
                     <div className="font-mono break-all text-xs mt-1">{detailGig?.id ?? ''}</div>
@@ -1639,7 +1505,7 @@ function ContractorGigsPageContent() {
                 ) : null}
               </div>
 
-              <div className="shrink-0 border-t border-slate-200 bg-white/95 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="shrink-0 border-t border-slate-200 bg-white/95 px-4 py-4 sm:px-6 sm:py-5 lg:py-3">
                 <div className="flex w-full flex-col justify-end gap-2 sm:flex-row">
                   <Button variant="outline" onClick={() => setDetailGig(null)}>Close</Button>
                   {detailGig?.status === 'approved' && !detailGig.contractorCompleted && (
@@ -1659,6 +1525,16 @@ function ContractorGigsPageContent() {
             </div>
           </ModalShell>
         </Dialog>
+        <DeclineDialog
+          open={!!declineGigId}
+          busy={actionLoading?.action === 'decline'}
+          onClose={() => setDeclineGigId(null)}
+          onConfirm={async () => {
+            if (!declineGigId) return
+            await handleDecline(declineGigId)
+            setDeclineGigId(null)
+          }}
+        />
         <Dialog open={!!confirmCompleteGigId} onOpenChange={(open) => !open && setConfirmCompleteGigId(null)}>
           <ModalShell maxWidth="lg" aria-labelledby="contractorGigCompleteTitle">
             <div className="flex h-full min-h-0 flex-col">
@@ -1681,6 +1557,7 @@ function ContractorGigsPageContent() {
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Only continue if you have fully completed the service. If anything is still outstanding, choose Cancel and return later.
                   </div>
+                  <AutoReleaseNote reader="sitter" />
                 </div>
               </div>
 

@@ -1,6 +1,7 @@
 import { currentUser } from '@clerk/nextjs/server'
 import { getUserRole } from '@/lib/auth/role-helpers'
 import { redirect } from 'next/navigation'
+import CalendarDays from './CalendarDays'
 
 
 export default async function AdminToolsPage() {
@@ -11,9 +12,9 @@ export default async function AdminToolsPage() {
   }
 
   return (
-    <main className="max-w-xl mx-auto py-16 text-center">
-      <h1 className="text-3xl font-bold mb-6">Admin Tools</h1>
-      <p className="text-slate-600">Admin tools will be available here.</p>
+    <main className="mx-auto max-w-xl space-y-6 px-4 py-8">
+      <h1 className="text-3xl font-bold">Admin Tools</h1>
+      <CalendarDays />
     </main>
   )
-} 
+}
