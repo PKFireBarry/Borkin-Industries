@@ -293,7 +293,7 @@ export async function sendAdminPriceUpdatedNotifications(
     price: number
     name?: string
   }[]
-): Promise<void> {
+): Promise<boolean> {
   const transporter = createTransporter()
 
   try {
@@ -316,8 +316,10 @@ export async function sendAdminPriceUpdatedNotifications(
     })
 
     console.log('Admin price updated notifications sent successfully')
+    return true
   } catch (error) {
     console.error('Error sending admin price updated notifications:', error)
+    return false
   }
 }
 

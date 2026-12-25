@@ -328,6 +328,8 @@ function ContractorProfilePageContent() {
       
       // Save immediately to database
       await updateContractorProfile(user.id, { profileImage: url })
+      // It is saved now, so cancelling the rest of the edit must not bring the old picture back.
+      setOriginalForm(prev => ({ ...prev, profileImage: url }))
       
       // Show success message briefly
       setSuccess(true)
@@ -1063,6 +1065,7 @@ function ContractorProfilePageContent() {
                 onUpload={handleAvatarUpload}
                 disabled={saving || isUploadingAvatar}
                 enableCropping={true}
+                avatars
                 aspectRatio={1}
                 previewSize="md"
                 quality={0.9}

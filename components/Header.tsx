@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { Menu, X } from 'lucide-react'
 import { motion, AnimatePresence } from "framer-motion"
 import { useEffect, useState } from "react"
+import { AddToHomeScreen } from '@/components/add-to-home-screen'
 import { SignInButton, SignUpButton, SignedIn, SignedOut, UserButton } from "@clerk/nextjs"
 import { Button } from "@/components/ui/button"
 import { Stitch } from "@/components/felt/stitch"
@@ -259,6 +260,7 @@ export default function Header() {
                       </Link>
                     </motion.div>
                   </SignedIn>
+                  <AddToHomeScreen className="mt-3" />
                 </div>
               </div>
             </motion.div>

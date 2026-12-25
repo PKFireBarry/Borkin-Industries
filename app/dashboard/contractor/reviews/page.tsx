@@ -157,7 +157,7 @@ function FeedbackForm({ review, contractorId, onFeedbackSaved }: {
 
   if (!showForm) {
     return (
-      <div className="mt-auto hidden border-t border-slate-200 pt-4 sm:block">
+      <div className="mt-auto border-t border-slate-200 pt-4">
         <Button
           variant="outline"
           onClick={() => setShowForm(true)}
@@ -611,7 +611,7 @@ function ContractorReviewsPageContent() {
                     key={review.bookingId || index}
                     ref={index === 0 ? firstReviewCardRef : undefined}
                     data-contractor-review-slide="true"
-                    className="flex h-[var(--rail-card-height,26rem)] w-[76vw] min-w-[16.25rem] max-w-[17.5rem] shrink-0 snap-center snap-always flex-col rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:h-full sm:w-auto sm:min-w-0 sm:max-w-none"
+                    className="flex min-h-[var(--rail-card-height,26rem)] w-[76vw] min-w-[16.25rem] max-w-[17.5rem] shrink-0 snap-center snap-always flex-col rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl sm:h-full sm:min-h-0 sm:w-auto sm:min-w-0 sm:max-w-none"
                   >
                     <CardHeader className="pb-3 sm:pb-4">
                       <div className="flex items-start gap-3">

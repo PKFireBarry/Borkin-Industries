@@ -298,6 +298,7 @@ export function ProfileForm({ initialProfile, isEditing, onEditingChange }: Prof
               onUpload={handleAvatarUpload}
               disabled={isSaving || isUploadingAvatar}
               enableCropping={true}
+              avatars
               aspectRatio={1}
               previewSize="md"
               previewClassName="mx-auto aspect-square w-[42%] min-w-[96px] max-w-[152px] object-cover rounded-full border shadow-lg"

@@ -3,18 +3,32 @@ import { currentUser } from '@clerk/nextjs/server'
 import { isAdmin } from '@/lib/auth/role-helpers'
 import { db } from '@/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
-import Stripe from 'stripe'
-import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
+import { moveCardHold, PriceChangeError } from '@/lib/stripe/move-card-hold'
 import { billedUnits, bookingDays, discountedBase, priceWithFees, serviceTotal, withUnit } from '@/lib/booking/pricing'
 import { getCouponByCode } from '@/lib/firebase/coupons'
 import { sendAdminPriceUpdatedNotifications } from '@/lib/email/notifications'
 import type { Booking } from '@/types/booking'
 import type { Client } from '@/types/client'
 import type { Contractor } from '@/types/contractor'
-import type { PlatformService } from '@/types/service'
+import { getAllPlatformServices } from '@/lib/firebase/services'
 import { ensureServerSession } from '@/lib/firebase/server-session'
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2025-03-31.basil' })
+/** Tells the owner and the sitter. False when either email did not go out. */
+async function emailNewPrice(updated: Booking, previousServices: NonNullable<Booking['services']>): Promise<boolean> {
+  const [clientSnap, contractorSnap, platformServices] = await Promise.all([
+    getDoc(doc(db, 'clients', updated.clientId)),
+    getDoc(doc(db, 'contractors', updated.contractorId)),
+    getAllPlatformServices()
+  ])
+  if (!clientSnap.exists() || !contractorSnap.exists()) return false
+  return sendAdminPriceUpdatedNotifications(
+    updated,
+    { id: clientSnap.id, ...clientSnap.data() } as Client,
+    { id: contractorSnap.id, ...contractorSnap.data() } as Contractor,
+    platformServices,
+    previousServices
+  )
+}
 
 export async function PATCH(
   request: NextRequest,
@@ -80,128 +94,61 @@ export async function PATCH(
       stripeFee: priced.stripeFee / 100,
     }
 
-    // Update Firestore
-    await updateDoc(bookingRef, {
-      services: nightlyServices,
-      paymentAmount: fees.totalAmount,
-      baseServiceAmount: fees.baseAmount,
-      platformFee: fees.platformFee,
-      stripeFee: fees.stripeFee,
-      ...couponFields,
-      updatedAt: new Date().toISOString()
-    })
-
-    // Update Stripe PaymentIntent
-    if (booking.paymentIntentId) {
-      const newAmountCents = Math.round(fees.totalAmount * 100)
-      const paymentIntent = await stripe.paymentIntents.retrieve(booking.paymentIntentId)
-
-      const updatableStatuses = ['requires_payment_method', 'requires_confirmation', 'requires_action']
-      const platformFeeCents = calculatePlatformFee(baseServiceAmountCents)
-      const stripeFeeCents = calculateStripeFee(baseServiceAmountCents)
-
-      if (updatableStatuses.includes(paymentIntent.status)) {
-        await stripe.paymentIntents.update(booking.paymentIntentId, {
-          amount: newAmountCents,
-          transfer_data: { amount: baseServiceAmountCents },
-          metadata: {
-            ...paymentIntent.metadata,
-            platformFee: platformFeeCents.toString(),
-            estimatedStripeFee: stripeFeeCents.toString(),
-            transferAmount: baseServiceAmountCents.toString()
-          }
-        })
-      } else if (paymentIntent.status !== 'canceled' && paymentIntent.status !== 'succeeded') {
-        // Cancel old and create new
-        await stripe.paymentIntents.cancel(booking.paymentIntentId)
-
-        const contractorRef = doc(db, 'contractors', booking.contractorId)
-        const contractorSnap = await getDoc(contractorRef)
-        const contractorData = contractorSnap.exists() ? contractorSnap.data() as Contractor : null
-
-        if (contractorData?.stripeAccountId) {
-          const clientRef = doc(db, 'clients', booking.clientId)
-          const clientSnap = await getDoc(clientRef)
-          const clientData = clientSnap.exists() ? (clientSnap.data() as Client) : null
-
-          const newIntent = await stripe.paymentIntents.create({
-            amount: newAmountCents,
-            currency: 'usd',
-            customer: clientData?.stripeCustomerId || undefined,
-            capture_method: 'manual',
-            transfer_data: {
-              destination: contractorData.stripeAccountId,
-              amount: baseServiceAmountCents
-            },
-            automatic_payment_methods: {
-              enabled: true,
-              allow_redirects: 'never'
-            },
-            metadata: {
-              app: 'boorkin',
-              contractorId: booking.contractorId,
-              platformFee: platformFeeCents.toString(),
-              estimatedStripeFee: stripeFeeCents.toString(),
-              transferAmount: baseServiceAmountCents.toString()
-            }
-          })
-
-          // Update booking with new PI
-          await updateDoc(bookingRef, {
-            paymentIntentId: newIntent.id,
-            paymentClientSecret: newIntent.client_secret
-          })
-        }
-      }
-    }
-
-    // Fetch client, contractor, and platform services for email
-    const [clientSnap, contractorSnap, servicesSnap] = await Promise.all([
-      getDoc(doc(db, 'clients', booking.clientId)),
-      getDoc(doc(db, 'contractors', booking.contractorId)),
-      // Fetch all platform services
-      (async () => {
-        const { getAllPlatformServices } = await import('@/lib/firebase/services')
-        return getAllPlatformServices()
-      })()
-    ])
-
-    const clientData = clientSnap.exists() ? { id: clientSnap.id, ...clientSnap.data() } as Client : null
-    const contractorData = contractorSnap.exists() ? { id: contractorSnap.id, ...contractorSnap.data() } as Contractor : null
-
-    // Build updated booking for email
-    const updatedBooking: Booking = {
-      ...booking,
-      services,
-      paymentAmount: fees.totalAmount,
-      baseServiceAmount: fees.baseAmount,
-      platformFee: fees.platformFee,
-      stripeFee: fees.stripeFee
-    }
-
-    if (clientData && contractorData) {
-      await sendAdminPriceUpdatedNotifications(
-        updatedBooking,
-        clientData,
-        contractorData,
-        servicesSnap as PlatformService[],
-        previousServices
-      )
-    }
-
-    return NextResponse.json({
-      success: true,
-      booking: {
-        id,
-        services,
+    // Stripe first, then the record. If either step fails the other is left, or put
+    // back, as it was, so the saved price and the card hold always match.
+    const moved = await moveCardHold(booking, priced.total, baseServiceAmountCents)
+    try {
+      await updateDoc(bookingRef, {
+        services: nightlyServices,
         paymentAmount: fees.totalAmount,
         baseServiceAmount: fees.baseAmount,
         platformFee: fees.platformFee,
         stripeFee: fees.stripeFee,
+        ...couponFields,
+        ...moved.bookingFields,
+        updatedAt: new Date().toISOString()
+      })
+    } catch (error) {
+      console.error('Price change not saved, putting the card hold back:', error)
+      await moved.undo()
+      throw new PriceChangeError('The new price could not be saved, so nothing changed. Please try again.', 500)
+    }
+    await moved.finish()
+
+    // The price is saved from here on, so a problem with the emails is not a failed save.
+    let emailsSent = false
+    try {
+      emailsSent = await emailNewPrice({
+        ...booking,
+        ...moved.bookingFields,
+        services: nightlyServices,
+        paymentAmount: fees.totalAmount,
+        baseServiceAmount: fees.baseAmount,
+        platformFee: fees.platformFee,
+        stripeFee: fees.stripeFee
+      }, previousServices)
+    } catch (error) {
+      console.error('Price saved, but the emails were not sent:', error)
+    }
+
+    return NextResponse.json({
+      success: true,
+      emailsSent,
+      booking: {
+        id,
+        services: nightlyServices,
+        paymentAmount: fees.totalAmount,
+        baseServiceAmount: fees.baseAmount,
+        platformFee: fees.platformFee,
+        stripeFee: fees.stripeFee,
+        paymentIntentId: moved.bookingFields.paymentIntentId ?? booking.paymentIntentId,
         ...couponFields
       }
     })
   } catch (error) {
+    if (error instanceof PriceChangeError) {
+      return NextResponse.json({ error: error.message }, { status: error.status })
+    }
     console.error('Error updating booking services:', error)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }

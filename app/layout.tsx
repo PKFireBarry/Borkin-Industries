@@ -1,7 +1,8 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import { ClerkProvider } from '@clerk/nextjs'
 import { Bubblegum_Sans, Fredoka, Geist, Geist_Mono, Permanent_Marker } from 'next/font/google'
 import './globals.css'
+import { CatchInstallOffer } from '@/components/add-to-home-screen'
 import { BanCheck } from '@/components/ban-check'
 import { FirebaseSessionProvider } from '@/components/firebase-session'
 import { Toaster } from "@/components/ui/sonner"
@@ -56,9 +57,12 @@ export const metadata: Metadata = {
   icons: {
     icon: '/logo.png',
     shortcut: '/logo.png',
-    apple: '/logo.png',
+    apple: '/app-icons/apple-touch-icon.png',
   },
+  appleWebApp: { capable: true, title: 'Borkin', statusBarStyle: 'default' },
 }
+
+export const viewport: Viewport = { themeColor: '#fffdfb' }
 
 export default function RootLayout({
   children,
@@ -71,6 +75,7 @@ export default function RootLayout({
         <body className={`${geistSans.variable} ${geistMono.variable} ${permanentMarker.variable} ${fredoka.variable} ${bubblegumSans.variable} antialiased`}>
           <PostHogPageView />
           <PostHogIdentify />
+          <CatchInstallOffer />
           <FirebaseSessionProvider>
             <BanCheck />
             {children}

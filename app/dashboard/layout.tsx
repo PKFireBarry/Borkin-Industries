@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation'
 import { SignOutButton, UserButton, useUser } from '@clerk/nextjs'
 import { getChatsForUser } from '@/app/actions/messaging-actions'
 import { AdminNav } from './components/admin-nav'
+import { AddToHomeScreen } from '@/components/add-to-home-screen'
 import { FirebaseGate } from '@/components/firebase-session'
 import { Button } from '@/components/ui/button'
 import {
@@ -341,6 +342,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
               </div>
 
               <div className="shrink-0 border-t border-slate-200/70 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4">
+                <AddToHomeScreen className="mb-3" />
                 <SignOutButton>
                   <button
                     type="button"

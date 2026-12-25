@@ -223,6 +223,7 @@ function PetFormModal({
                 onUpload={(url) => onChange('photoUrl', url)}
                 disabled={submitting}
                 enableCropping={true}
+                avatars
                 aspectRatio={1}
                 previewSize="md"
                 quality={0.8}

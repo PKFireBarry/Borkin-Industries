@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Calendar, X, Plus, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
 
 interface BookingService {
   serviceId: string
@@ -121,6 +122,33 @@ function petNames(booking: Booking, clients: ClientData[]) {
   return ids.map((id) => pets.find((pet) => pet.id === id)?.name || id).join(', ') || 'None listed'
 }
 
+/** Keeps what is typed as it is typed, and tidies it to two decimals on the way out. */
+function PriceInput({ label, cents, onChange }: { label: string; cents: number; onChange: (cents: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null)
+  return (
+    <Input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      aria-label={label}
+      className="h-10 w-24 px-2 text-right text-base sm:h-8 sm:text-sm"
+      value={typed ?? (cents / 100).toFixed(2)}
+      onFocus={e => {
+        setTyped((cents / 100).toFixed(2))
+        const box = e.currentTarget
+        requestAnimationFrame(() => box.select())
+      }}
+      onChange={e => {
+        const text = e.target.value.replace(/[$,\s]/g, '')
+        if (!/^\d{0,6}(\.\d{0,2})?$/.test(text)) return
+        setTyped(text)
+        onChange(Math.round((parseFloat(text) || 0) * 100))
+      }}
+      onBlur={() => setTyped(null)}
+    />
+  )
+}
+
 export default function AdminBookingsClient({ bookings: initialBookings, services: platformServices, clients, contractors, coupons = [] }: AdminBookingsClientProps) {
   const [bookings, setBookings] = useState(initialBookings)
   const [clientFilter, setClientFilter] = useState('')
@@ -190,13 +218,8 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
     setSaveError('')
   }
 
-  function updateServicePrice(index: number, newPrice: string) {
-    setEditedServices(prev => {
-      const updated = [...prev]
-      const cents = Math.round(parseFloat(newPrice || '0') * 100)
-      updated[index] = { ...updated[index], price: isNaN(cents) ? 0 : cents }
-      return updated
-    })
+  function updateServicePrice(index: number, cents: number) {
+    setEditedServices(prev => prev.map((svc, i) => (i === index ? { ...svc, price: cents } : svc)))
   }
 
   function removeService(index: number) {
@@ -227,8 +250,8 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
       })
 
       if (!res.ok) {
-        const data = await res.json()
-        throw new Error(data.error || 'Failed to save')
+        const data = await res.json().catch(() => ({}))
+        throw new Error(data.error || 'The new price could not be saved. Please try again.')
       }
 
       const data = await res.json()
@@ -244,6 +267,7 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
           couponDiscount: data.booking.couponDiscount ?? b.couponDiscount,
           platformFee: data.booking.platformFee,
           stripeFee: data.booking.stripeFee,
+          paymentIntentId: data.booking.paymentIntentId ?? b.paymentIntentId,
           displayAmount: data.booking.paymentAmount.toFixed(2)
         }
       }))
@@ -260,6 +284,11 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
       } : null)
 
       closeModal()
+      if (data.emailsSent) {
+        toast.success('Price saved. The owner and the sitter have been emailed.')
+      } else {
+        toast.warning('Price saved, but the emails about it did not all go out. Please let the owner and the sitter know.')
+      }
     } catch (err: any) {
       setSaveError(err.message || 'Failed to save changes')
     } finally {
@@ -522,13 +551,10 @@ export default function AdminBookingsClient({ bookings: initialBookings, service
                                 {isEditable ? (
                                   <div className="flex items-center justify-end gap-1">
                                     <span className="text-muted-foreground">$</span>
-                                    <Input
-                                      type="number"
-                                      step="0.01"
-                                      min="0"
-                                      className="h-8 w-[4.75rem] px-2 text-right sm:w-24"
-                                      value={(svc.price / 100).toFixed(2)}
-                                      onChange={e => updateServicePrice(idx, e.target.value)}
+                                    <PriceInput
+                                      label={`Price of ${platform?.name || svc.name || 'service'}`}
+                                      cents={svc.price}
+                                      onChange={cents => updateServicePrice(idx, cents)}
                                     />
                                   </div>
                                 ) : (
