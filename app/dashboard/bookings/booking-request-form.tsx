@@ -1428,12 +1428,8 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                         </div>
                       )}
                       <div className="flex justify-between text-xs text-slate-600 sm:text-sm">
-                        <span>Platform Fee (5%):</span>
-                        <span>+${feeBreakdown.platformFee.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-slate-600 sm:text-sm">
-                        <span>Processing Fee:</span>
-                        <span>+${feeBreakdown.stripeFee.toFixed(2)}</span>
+                        <span>Booking fees:</span>
+                        <span>+${(feeBreakdown.totalAmount - calculatedTotalPrice!).toFixed(2)}</span>
                       </div>
                       <div className="flex justify-between border-t border-blue-200 pt-2.5 text-lg font-bold text-blue-900 sm:pt-3 sm:text-xl">
                         <span>Total Amount:</span>
@@ -1451,7 +1447,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
               )}
               <AutoReleaseNote reader="owner" />
               <p className="text-xs text-slate-600 text-center bg-white/60 p-3 rounded-lg border border-blue-200/30">
-                The contractor receives the full service amount. Platform and processing fees support our service operations.
+                The contractor receives the full service amount.
               </p>
             </div>
           </div>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useUser } from '@clerk/nextjs';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/firebase';
@@ -9,15 +9,14 @@ import { useFirebaseReady } from '@/components/firebase-session';
 
 export function BanCheck() {
   const { user, isLoaded } = useUser();
-  const router = useRouter();
   const [isChecked, setIsChecked] = useState(false);
   const [banned, setBanned] = useState(false);
   const pathname = usePathname();
 
-  // A page's own redirect can land after ours, so send a banned person back every time.
+  // A full page load, because a page's own redirect can cancel a router navigation.
   useEffect(() => {
-    if (banned && pathname !== '/not-authorized') router.replace('/not-authorized?banned=1');
-  }, [banned, pathname, router]);
+    if (banned && pathname !== '/not-authorized') window.location.replace('/not-authorized?banned=1');
+  }, [banned, pathname]);
   const ready = useFirebaseReady();
 
   useEffect(() => {
@@ -80,7 +79,7 @@ export function BanCheck() {
     };
 
     checkIfBanned();
-  }, [user, isLoaded, ready, isChecked, router]);
+  }, [user, isLoaded, ready, isChecked]);
 
   // This component doesn't render anything
   return null;

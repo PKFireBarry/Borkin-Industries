@@ -100,20 +100,15 @@ function pricedServices(booking: Booking, services: PlatformService[], base: num
   return lines
 }
 
-/** What the pet owner pays: services, the 5% platform fee and the card processing fee. */
+/** What the pet owner pays: services and the booking fees. */
 export function ownerPrice(booking: Booking, services: PlatformService[], totalLabel: string, title = 'Price'): Block {
   const total = { label: totalLabel, amount: money(booking.paymentAmount || 0) }
   const base = booking.baseServiceAmount
   // Older bookings hold only a total, so no fee lines are made up for them.
   if (typeof base !== 'number') return { kind: 'prices', title, lines: [{ name: serviceNames(booking, services), amount: '' }], total }
-  const platform = booking.platformFee || 0
-  const processing = (cents(booking.paymentAmount || 0) - cents(base) - cents(platform)) / 100
-  const fees: PriceLine[] = processing >= 0
-    ? [
-        { name: 'Platform fee (5%)', amount: money(platform), quiet: true },
-        { name: 'Card processing fee', amount: money(processing), quiet: true },
-      ]
-    : []
+  // The platform and card fees show as one line: pet owners aren't shown our cut.
+  const added = (cents(booking.paymentAmount || 0) - cents(base)) / 100
+  const fees: PriceLine[] = added > 0 ? [{ name: 'Booking fees', amount: money(added), quiet: true }] : []
   const lines = pricedServices(booking, services, base) || [{ name: serviceNames(booking, services), amount: money(base) }]
   return { kind: 'prices', title, lines: [...lines, ...fees], total }
 }

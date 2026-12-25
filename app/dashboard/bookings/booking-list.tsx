@@ -2096,7 +2096,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             ) : null}
                             {editQuote ? (
                               <div className="flex justify-between rounded-xl bg-white/80 px-3 py-2">
-                                <span className="text-sm font-medium text-slate-700">Platform and card fees</span>
+                                <span className="text-sm font-medium text-slate-700">Booking fees</span>
                                 <span className="text-sm font-bold text-blue-800">${((editQuote.total - editQuote.base) / 100).toFixed(2)}</span>
                               </div>
                             ) : null}
@@ -2309,14 +2309,19 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                     </div>
 
                     <div className="space-y-2 rounded-[1.6rem] border border-amber-200/70 bg-gradient-to-br from-amber-50 to-white p-4 text-sm shadow-sm sm:p-5">
-                      <div className="flex justify-between text-slate-700">
-                        <span>Subtotal</span>
-                        <span>${formatAmount((paymentConfirmModal.booking.paymentAmount || 0) - (paymentConfirmModal.booking.platformFee || 0))}</span>
-                      </div>
-                      <div className="flex justify-between text-slate-700">
-                        <span>Platform Fee</span>
-                        <span>${formatAmount(paymentConfirmModal.booking.platformFee || 0)}</span>
-                      </div>
+                      {/* Older bookings hold only a total, so there is nothing to split it into. */}
+                      {typeof paymentConfirmModal.booking.baseServiceAmount === 'number' && (
+                        <>
+                          <div className="flex justify-between text-slate-700">
+                            <span>Services</span>
+                            <span>${formatAmount(paymentConfirmModal.booking.baseServiceAmount)}</span>
+                          </div>
+                          <div className="flex justify-between text-slate-700">
+                            <span>Booking fees</span>
+                            <span>${formatAmount((paymentConfirmModal.booking.paymentAmount || 0) - paymentConfirmModal.booking.baseServiceAmount)}</span>
+                          </div>
+                        </>
+                      )}
                       <div className="flex justify-between border-t border-amber-200 pt-2 font-semibold text-slate-900">
                         <span>Total</span>
                         <span>${formatAmount(paymentConfirmModal.booking.paymentAmount || 0)}</span>
