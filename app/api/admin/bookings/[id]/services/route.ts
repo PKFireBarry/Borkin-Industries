@@ -5,7 +5,7 @@ import { db } from '@/firebase'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { moveCardHold, PriceChangeError } from '@/lib/stripe/move-card-hold'
 import { billedUnits, bookingDays, discountedBase, priceWithFees, serviceTotal, withUnit } from '@/lib/booking/pricing'
-import { getCouponByCode } from '@/lib/firebase/coupons'
+import { getBookedCoupon } from '@/lib/firebase/coupons'
 import { sendAdminPriceUpdatedNotifications } from '@/lib/email/notifications'
 import type { Booking } from '@/types/booking'
 import type { Client } from '@/types/client'
@@ -78,7 +78,7 @@ export async function PATCH(
     const nightlyServices = (services as NonNullable<Booking['services']>).map(withUnit)
     const originalCents = serviceTotal(nightlyServices, days)
     // Editing a price used to drop the owner's coupon and charge them in full.
-    const coupon = booking.couponCode ? await getCouponByCode(booking.couponCode).catch(() => null) : null
+    const coupon = booking.couponCode ? await getBookedCoupon(booking.couponCode, booking.createdAt).catch(() => null) : null
     const baseServiceAmountCents = discountedBase(originalCents, billedUnits(nightlyServices, days), coupon, booking)
     if (baseServiceAmountCents <= 0) {
       return NextResponse.json({ error: 'The total for these services must be more than zero.' }, { status: 400 })

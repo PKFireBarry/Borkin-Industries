@@ -1,6 +1,6 @@
 // Prices a booking from the sitter's own rates, never from amounts the browser sends.
 import { getContractorServiceOfferings } from '@/lib/firebase/contractors'
-import { getCouponByCode, validateCoupon } from '@/lib/firebase/coupons'
+import { getBookedCoupon, validateCoupon } from '@/lib/firebase/coupons'
 import { getAllPlatformServices } from '@/lib/firebase/services'
 import type { Booking } from '@/types/booking'
 
@@ -18,8 +18,10 @@ export async function quoteBooking(input: {
   couponCode?: string | null
   /** Services already on the booking keep the price they were booked at. */
   booked?: BookingService[]
-  /** The coupon the booking already has, honoured even if it has since ended. */
+  /** The coupon the booking already has, honoured even if it has since ended or been deleted. */
   bookedCouponCode?: string
+  /** When the booking was made. */
+  bookedAt?: string
 }) {
   const days = bookingDays(input.startDate, input.endDate)
   if (days <= 0) throw new QuoteError('Please choose a start and end date.')
@@ -52,7 +54,7 @@ export async function quoteBooking(input: {
     const code = input.couponCode.trim().toUpperCase()
     let coupon = null
     if (input.bookedCouponCode && code === input.bookedCouponCode.toUpperCase()) {
-      coupon = await getCouponByCode(code)
+      coupon = await getBookedCoupon(code, input.bookedAt)
       if (coupon?.contractorId && coupon.contractorId !== input.contractorId) coupon = null
     } else {
       const result = await validateCoupon(code, input.contractorId, originalBase)

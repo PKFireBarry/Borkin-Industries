@@ -54,6 +54,7 @@ export async function updateBooking(input: {
     couponCode: input.couponCode === undefined ? booking.couponCode : input.couponCode,
     booked,
     bookedCouponCode: booking.couponCode,
+    bookedAt: typeof booking.createdAt === 'string' ? booking.createdAt : undefined,
   })
 
   if (input.preview) return { quote }
