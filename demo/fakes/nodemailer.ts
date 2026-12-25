@@ -1,6 +1,14 @@
-// No mail leaves the demo.
+// No mail leaves the demo. What would have been sent is kept for the Demo
+// button's email list instead.
+import { keepMail } from '../mail'
+
+type Message = { to?: unknown; subject?: string; text?: string; html?: string }
+
 const transporter = {
-  sendMail: async (_message: unknown) => ({ messageId: 'demo-not-sent' }),
+  sendMail: async (message: Message) => {
+    await keepMail(message)
+    return { messageId: 'demo-not-sent' }
+  },
   verify: (done?: (error: null, ok: boolean) => void) => {
     done?.(null, true)
     return Promise.resolve(true)

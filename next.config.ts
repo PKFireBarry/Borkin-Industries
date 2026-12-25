@@ -23,6 +23,8 @@ const demoFakes = {
   "@stripe/stripe-js": "./demo/fakes/stripe-js.ts",
   "@stripe/react-stripe-js": "./demo/fakes/stripe-react.tsx",
   nodemailer: "./demo/fakes/nodemailer.ts",
+  // Demo email links are on screen, so they are never signed with a real secret.
+  "@/lib/auth/completion-tokens": "./demo/fakes/completion-tokens.ts",
   "posthog-js": "./demo/fakes/posthog.ts",
   "@vercel/analytics/next": "./demo/fakes/analytics.tsx",
   "@demo/jar": { browser: "./demo/jar.browser.ts", default: "./demo/jar.server.ts" },
