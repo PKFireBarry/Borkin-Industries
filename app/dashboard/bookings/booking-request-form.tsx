@@ -1,5 +1,6 @@
 'use client'
 
+import { AutoReleaseNote } from '@/components/auto-release-note'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -17,7 +18,7 @@ import { getClientProfile } from '@/lib/firebase/client'
 import { addBooking, getGigsForContractor } from '@/lib/firebase/bookings' // This now expects startDate, endDate, serviceId
 import { getAllContractors, getContractorServiceOfferings, getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
-import type { Contractor } from '@/types/contractor'
+import type { Contractor, TimeSlot } from '@/types/contractor'
 import type { Booking } from '@/types/booking'
 import type { ContractorServiceOffering, PlatformService } from '@/types/service'
 import type { Pet } from '@/types/client'
@@ -36,7 +37,8 @@ import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { SectionHeader } from '../components/section-header'
 import { allNightly, billedUnits, bookingDays, isOvernightName, rateSuffix, serviceTotal, serviceUnits, withUnit } from '@/lib/booking/pricing'
-import { bookingBlocks, calendarBlocks, newYorkTime, overlapping, today } from '@/lib/booking/calendar'
+import { bookingBlocks, calendarBlocks, newYorkTime, overlapping, overnightTimes, today } from '@/lib/booking/calendar'
+import { stayExtrasNote } from '@/lib/booking/stay-extras'
 
 
 // REMOVED Unused constant
@@ -415,12 +417,13 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
       // Calculate end time based on start time and total duration (applies to all services)
       const calculatedEnd = calculateEndTime(startTime, totalDuration)
       setCalculatedEndTime(calculatedEnd)
-      setEndTime(calculatedEnd)
+      // An overnight stay ends in the morning, so never fill in an afternoon or evening end.
+      if (!hasOvernightStay || calculatedEnd < '12:00') setEndTime(calculatedEnd)
     } else {
       setTotalServiceDuration(0)
       setCalculatedEndTime(null)
     }
-  }, [selectedServices, platformServices, startTime])
+  }, [selectedServices, platformServices, startTime, hasOvernightStay])
 
   // Auto-adjust times for overnight stays (PM to AM)
   // When overnight service is selected, clear times to show blank pickers with PM/AM preset
@@ -1291,6 +1294,12 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
               contractorId={selectedContractorId}
               selectedDate={dateRange.startDate}
               serviceDurationMinutes={totalServiceDuration}
+              overnight={hasOvernightStay ? overnightTimes(
+                dateRange.startDate,
+                dateRange.endDate || dateRange.startDate,
+                totalServiceDuration,
+                [...contractorBookings.flatMap(bookingBlocks), ...calendarBlocks(contractorAvailability)],
+              ) : null}
               onTimeSlotSelect={(startTime, endTime) => {
                 setStartTime(startTime)
                 setEndTime(endTime)
@@ -1435,6 +1444,12 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
                 );
               })()}
 
+              {stayExtrasNote(selectedServices) && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 sm:text-sm">
+                  {stayExtrasNote(selectedServices)}
+                </p>
+              )}
+              <AutoReleaseNote reader="owner" />
               <p className="text-xs text-slate-600 text-center bg-white/60 p-3 rounded-lg border border-blue-200/30">
                 The contractor receives the full service amount. Platform and processing fees support our service operations.
               </p>
@@ -1582,10 +1597,12 @@ interface ContractorScheduleViewProps {
   contractorId: string
   selectedDate: string
   serviceDurationMinutes: number
+  /** Evening-to-morning times, when an overnight stay is being booked. */
+  overnight: TimeSlot[] | null
   onTimeSlotSelect: (startTime: string, endTime: string) => void
 }
 
-function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMinutes, onTimeSlotSelect }: ContractorScheduleViewProps) {
+function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMinutes, overnight, onTimeSlotSelect }: ContractorScheduleViewProps) {
   const [daySchedule, setDaySchedule] = useState<{
     bookings: any[]
   } | null>(null)
@@ -1691,6 +1708,7 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
 
   if (!daySchedule) return null
 
+  const slots: TimeSlot[] = overnight || getSmartAvailableSlots(daySchedule.bookings)
   const selectedDateObj = new Date(selectedDate + 'T00:00:00')
   const formattedDate = selectedDateObj.toLocaleDateString('en-US', {
     weekday: 'long',
@@ -1708,17 +1726,19 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
       {/* Available Time Slots */}
       <div>
         <h5 className="text-sm font-medium text-green-700 mb-2">
-          Available Time Slots
-          {serviceDurationMinutes > 0 && (
+          {overnight ? 'Evening to Morning Times' : 'Available Time Slots'}
+          {!overnight && serviceDurationMinutes > 0 && (
             <span className="text-xs text-slate-600 ml-2">
               (Based on {formatDuration(serviceDurationMinutes)} service duration)
             </span>
           )}
         </h5>
-        {getSmartAvailableSlots(daySchedule.bookings).length === 0 ? (
+        {slots.length === 0 ? (
           <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-center">
             <p className="text-sm text-red-600">
-              {serviceDurationMinutes > 0
+              {overnight
+                ? 'The sitter isn’t free for the whole stay at the usual evening times. Try other dates.'
+                : serviceDurationMinutes > 0
                 ? `No available time slots that can accommodate ${formatDuration(serviceDurationMinutes)} service duration`
                 : 'No available time slots for this date'
               }
@@ -1727,7 +1747,7 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:max-h-32 lg:grid-cols-2 lg:overflow-y-auto">
             {/* Smart Time Slots */}
-            {getSmartAvailableSlots(daySchedule.bookings).map((slot: any, index: number) => (
+            {slots.map((slot, index) => (
               <button
                 key={index}
                 type="button"
@@ -1741,7 +1761,7 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
         )}
       </div>
 
-      {daySchedule.bookings.length === 0 && (
+      {!overnight && daySchedule.bookings.length === 0 && (
         <div className="mt-2 p-3 bg-green-50 border border-green-200 rounded-lg">
           <p className="text-sm text-green-700">✅ No existing bookings - full day available</p>
         </div>

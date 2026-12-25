@@ -9,7 +9,7 @@ import { ensureServerSession } from '@/lib/firebase/server-session'
 export async function POST(req: NextRequest) {
   await ensureServerSession()
   try {
-    const { bookingId, previousServices, previousBookingData, statusReverted, previousStatus } = await req.json()
+    const { bookingId, previousServices, previousBookingData, statusReverted } = await req.json()
     
     const access = await bookingForCaller(bookingId, 'client')
     if ('response' in access) return access.response
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Send the email notification
-    await sendServicesUpdatedNotification(booking, client, contractor, services, previousServices, previousBookingData, statusReverted, previousStatus)
+    await sendServicesUpdatedNotification(booking, client, contractor, services, previousServices, previousBookingData, statusReverted)
     
     return NextResponse.json({ success: true })
   } catch (error) {

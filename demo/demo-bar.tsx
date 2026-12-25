@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { HOME, USERS, type ClientStage, type ContractorStage, type Persona, type Who } from './persona'
 import { resetDocs, setPersona } from './store'
+import { buildEmail } from '@/lib/email/layout'
 import { clearMail, collectMail, readMail, type DemoMail } from './mail'
 import { jumpAhead, openVisits, startVisitNow, type OpenVisit } from './time'
 
@@ -83,6 +84,7 @@ function Time() {
 
 function Mail({ close }: { close: () => void }) {
   const [mail, setMail] = useState<DemoMail[]>([])
+  const [shown, setShown] = useState<DemoMail | null>(null)
   useEffect(() => {
     const load = () => setMail(readMail())
     load()
@@ -96,7 +98,19 @@ function Mail({ close }: { close: () => void }) {
         <button type="button" onClick={close} className={small}>Back</button>
       </div>
       {mail.length === 0 ? <p className="text-xs text-slate-600">None yet. Book, accept or cancel a visit.</p> : null}
-      {mail.map((m) => (
+      {shown?.content ? (
+        <div className="fixed inset-0 z-[110] flex flex-col bg-slate-900/70 p-3 sm:p-6">
+          <button type="button" onClick={() => setShown(null)} className={`${small} mx-auto mb-3 bg-white`}>Close</button>
+          <iframe title={shown.subject} srcDoc={buildEmail(shown.content).html} sandbox="allow-popups allow-popups-to-escape-sandbox" className="mx-auto h-full w-full max-w-[660px] rounded-2xl border-0 bg-white" />
+        </div>
+      ) : null}
+      {mail.map((m) => m.content ? (
+        <button key={m.id} type="button" onClick={() => setShown(m)} className="block w-full rounded-xl border border-slate-200 p-2 text-left text-xs text-slate-700">
+          <span className="font-semibold">{m.subject}</span>
+          <br />
+          To {m.to} · {when.format(m.at)}
+        </button>
+      ) : (
         <details key={m.id} className="rounded-xl border border-slate-200 p-2 text-xs text-slate-700">
           <summary className="cursor-pointer">
             <span className="font-semibold">{m.subject}</span>

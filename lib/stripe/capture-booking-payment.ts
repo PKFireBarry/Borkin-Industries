@@ -177,6 +177,7 @@ export async function captureBookingPayment(paymentIntentId: string, bookingId: 
       id: bookingId,
       status: 'completed',
       paymentStatus: 'paid',
+      paymentAmount: totalAmount,
       stripeFee,
       netPayout: netPayout ?? undefined,
       platformFee,

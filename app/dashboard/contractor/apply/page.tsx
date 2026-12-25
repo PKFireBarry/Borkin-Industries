@@ -1925,7 +1925,7 @@ export default function ContractorApplyPage() {
             <div className="text-xs text-muted-foreground space-y-2">
               <p>Need help with your application?</p>
               <p>Contact our support team:</p>
-              <p className="font-medium text-foreground">support@borkin.com</p>
+              <p className="font-medium text-foreground">borkinindustries@gmail.com</p>
             </div>
           </div>
         </div>

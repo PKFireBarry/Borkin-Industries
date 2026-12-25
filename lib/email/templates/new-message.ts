@@ -1,83 +1,24 @@
 import type { Message } from '@/types/messaging'
-import { createEmailTemplate, formatSentTime } from '../utils'
-import { getBaseAppUrl } from '@/lib/utils'
+import { buildEmail, firstName, type Email } from '../layout'
+import { formatSentTime, paths } from '../utils'
 
-// New message received while offline
-export function createNewMessageEmail(
-  message: Message,
-  recipientName: string,
-  senderName: string,
-  isContractor: boolean = false
-): { subject: string; html: string; text: string } {
-  
-  const dashboardUrl = `${getBaseAppUrl()}/dashboard/messages/${message.chatId}`
-
-  const content = `
-    <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-      Hi ${recipientName},
-    </p>
-    
-    <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-      You have a new message from <strong>${senderName}</strong> on Borkin Industries.
-    </p>
-    
-    <div style="background: #f8fafc; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea;">
-      <h3 style="color: #374151; margin: 0 0 15px 0; font-size: 18px;">💬 New Message</h3>
-      
-      <div style="margin-bottom: 15px;">
-        <strong style="color: #374151;">From:</strong> ${senderName}<br>
-        <strong style="color: #374151;">Sent:</strong> ${formatSentTime(message.timestamp)}
-      </div>
-      
-              <div style="background: #ffffff; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0; margin: 15px 0;">
-          <p style="color: #374151; margin: 0; line-height: 1.6; font-style: italic;">
-            "${message.text}"
-          </p>
-        </div>
-    </div>
-    
-    <p style="color: #374151; font-size: 16px; line-height: 1.6; margin-bottom: 20px;">
-      Login to your account to view the full conversation and respond.
-    </p>
-    
-    <div style="text-align: center; margin: 30px 0;">
-      <a href="${dashboardUrl}"
-         style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 30px; text-decoration: none; border-radius: 25px; font-weight: bold; display: inline-block;">
-        View Message
-      </a>
-    </div>
-    
-    <p style="color: #6b7280; font-size: 14px; line-height: 1.6; margin-top: 20px;">
-      You're receiving this email because you have message notifications enabled. 
-      You can manage your notification preferences by logging into your account.
-    </p>
-  `
-
-  const textContent = `
-Hi ${recipientName},
-
-You have a new message from ${senderName} on Borkin Industries.
-
-NEW MESSAGE:
-From: ${senderName}
-Sent: ${formatSentTime(message.timestamp)}
-
-"${message.text}"
-
-Login to your account to view the full conversation and respond.
-
-View message: ${dashboardUrl}
-
-You're receiving this email because you have message notifications enabled. 
-You can manage your notification preferences by logging into your account.
-
-Best regards,
-The Borkin Industries Team
-  `
-
-  return {
+/** To either side: someone wrote to them about a booking. */
+export function createNewMessageEmail(message: Message, recipientName: string, senderName: string): Email {
+  const sender = firstName(senderName)
+  return buildEmail({
     subject: `New message from ${senderName}`,
-    html: createEmailTemplate(content, 'New Message'),
-    text: textContent
-  }
-} 
+    preview: message.text.slice(0, 120),
+    tone: 'sky',
+    icon: 'message',
+    heading: `${sender} sent you a message`,
+    greeting: `Hi ${firstName(recipientName)},`,
+    intro: [],
+    card: [{ kind: 'quote', text: message.text, from: senderName, sent: formatSentTime(message.timestamp) }],
+    action: {
+      label: `Reply to ${sender}`,
+      path: paths.chat(message.chatId),
+      note: `Please reply in the app. ${sender} won't see a reply to this email.`,
+    },
+    reason: 'You got this because someone messaged you about a booking.',
+  })
+}

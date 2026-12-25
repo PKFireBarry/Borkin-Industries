@@ -1,5 +1,6 @@
 "use client"
 
+import { AutoReleaseNote } from '@/components/auto-release-note'
 import { Suspense, useEffect, useState } from 'react'
 import { useUser } from '@clerk/nextjs'
 import Link from 'next/link'
@@ -288,6 +289,7 @@ function PaymentsPageContent() {
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4 sm:space-y-6">
+              <AutoReleaseNote reader="owner" />
               <div className={cn('grid grid-cols-1 gap-4 lg:gap-6', primaryMethod ? 'lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]' : 'lg:grid-cols-1')}>
                 {primaryMethod ? (
                 <Card className="overflow-hidden border-slate-200 bg-white shadow-sm">

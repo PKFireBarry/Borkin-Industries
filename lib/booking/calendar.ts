@@ -114,6 +114,23 @@ export function doTimeSlotsOverlap(a: TimeSlot, b: TimeSlot): boolean {
 export const overlapping = (a: Block[], b: Block[]): Block[] =>
   b.filter((y) => a.some((x) => x.date === y.date && doTimeSlotsOverlap(x.slot || FULL_DAY, y.slot || FULL_DAY)))
 
+/**
+ * Evening-to-morning times to suggest for an overnight stay, without those that fall
+ * on something the sitter already has. A stay that would not end in the morning at the
+ * services' own length is suggested at 12 hours.
+ */
+export function overnightTimes(first: string, last: string, serviceMinutes: number, taken: Block[]): TimeSlot[] {
+  const clock = (at: number) => `${String(Math.floor(at / 60) % 24).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`
+  return [17, 18, 19, 20, 21, 22].flatMap((hour) => {
+    const start = hour * 60
+    const end = start + serviceMinutes
+    const endsInMorning = end > 24 * 60 && end < 36 * 60
+    const slot = { startTime: clock(start), endTime: clock(endsInMorning ? end : start + 12 * 60) }
+    const stay = blocksFor(dayList(first, last), slot)
+    return overlapping(stay, taken).length ? [] : [slot]
+  })
+}
+
 /** Everything a sitter's calendar holds as taken. */
 export function calendarBlocks(calendar?: Calendar | null): Block[] {
   return [
@@ -199,6 +216,10 @@ export function withoutBooking(calendar: Calendar | undefined, booking: Dates, o
   return { unavailableDates, dailyAvailability }
 }
 
+/** Whether two calendars hold the same blocks. */
+export const sameCalendar = (a?: Calendar | null, b?: Calendar | null) =>
+  calendarBlocks(a).map(key).sort().join() === calendarBlocks(b).map(key).sort().join()
+
 /**
  * One-time repair: moves blocks that older evening gigs left on the wrong day to
  * the right one. Only gigs that end today or later are looked at, and the sitter's
@@ -228,5 +249,6 @@ export function repairedCalendar(calendar: Calendar | undefined, accepted: Dates
   const afterKeys = new Set(after.map(key))
   const freed = before.filter((b) => !afterKeys.has(key(b))).map(words)
   const blocked = after.filter((b) => !beforeKeys.has(key(b))).map(words)
-  return freed.length || blocked.length ? { next: next as Required<Calendar>, freed, blocked } : null
+  const why = wrong.map((b) => `The gig on ${words(bookingBlocks(b)[0])} was blocked a day late`)
+  return freed.length || blocked.length ? { next: next as Required<Calendar>, freed, blocked, why } : null
 }

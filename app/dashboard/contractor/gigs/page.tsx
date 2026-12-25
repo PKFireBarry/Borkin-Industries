@@ -1,4 +1,5 @@
 "use client"
+import { AutoReleaseNote } from '@/components/auto-release-note'
 import { DeclineDialog } from '../components/decline-dialog'
 import { OpensAtStart } from '../components/opens-at-start'
 import { visitHasStarted } from '@/lib/booking/visit-start'
@@ -1556,6 +1557,7 @@ function ContractorGigsPageContent() {
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Only continue if you have fully completed the service. If anything is still outstanding, choose Cancel and return later.
                   </div>
+                  <AutoReleaseNote reader="sitter" />
                 </div>
               </div>
 

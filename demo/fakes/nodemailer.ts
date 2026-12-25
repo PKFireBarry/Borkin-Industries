@@ -1,8 +1,9 @@
 // No mail leaves the demo. What would have been sent is kept for the Demo
 // button's email list instead.
+import type { EmailContent } from '@/lib/email/layout'
 import { keepMail } from '../mail'
 
-type Message = { to?: unknown; subject?: string; text?: string; html?: string }
+type Message = { to?: unknown; subject?: string; text?: string; html?: string; content?: EmailContent }
 
 const transporter = {
   sendMail: async (message: Message) => {
