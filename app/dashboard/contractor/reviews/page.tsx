@@ -1,5 +1,6 @@
 "use client"
 
+import { plural } from '@/lib/plural'
 import { Suspense, useState, useEffect, useRef } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { useRequireRole } from '../../use-require-role'
@@ -524,9 +525,9 @@ function ContractorReviewsPageContent() {
             meta={
               <div className="space-y-4">
                 <div className="flex flex-wrap gap-2">
-                  <Badge className="border-blue-200 bg-blue-100 text-blue-700">{totalReviews} reviews</Badge>
+                  <Badge className="border-blue-200 bg-blue-100 text-blue-700">{plural(totalReviews, 'review')}</Badge>
                   <Badge className="border-green-200 bg-green-100 text-green-700">{responseRate.toFixed(0)}% response rate</Badge>
-                  <Badge className="border-purple-200 bg-purple-100 text-purple-700">{fiveStarReviews} five-star reviews</Badge>
+                  <Badge className="border-purple-200 bg-purple-100 text-purple-700">{plural(fiveStarReviews, 'five-star review')}</Badge>
                 </div>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <TabsList className="grid h-11 w-full grid-cols-4 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm sm:h-12">

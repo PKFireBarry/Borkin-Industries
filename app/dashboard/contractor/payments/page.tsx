@@ -1,4 +1,6 @@
 "use client"
+import { sitterEarnings } from '@/lib/booking/earnings'
+import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRequireRole } from '../../use-require-role'
 import { useUser } from '@clerk/nextjs'
@@ -149,6 +151,7 @@ function ContractorPaymentsPageContent() {
               let clientName = 'N/A'
               let petNames = ''
               let serviceName = b.serviceType || 'N/A'
+              const moreServices = Math.max(0, (b.services?.length || 1) - 1)
               try {
                 const client = await import('@/lib/firebase/client').then(m => m.getClientById(b.clientId))
                 clientName = client?.name || 'N/A'
@@ -168,15 +171,15 @@ function ContractorPaymentsPageContent() {
               return {
                 id: b.id,
                 serviceType: b.serviceType || 'N/A',
-                serviceName,
+                serviceName: moreServices ? `${serviceName} +${moreServices} more` : serviceName,
                 clientName,
                 date: b.date || b.startDate || 'N/A',
                 amount: b.paymentAmount || 0,
                 status: b.status || 'pending',
                 paymentStatus: b.paymentStatus || 'pending',
-                platformFee: b.platformFee || undefined,
-                stripeFee: b.stripeFee || undefined,
-                netPayout: b.netPayout || undefined,
+                platformFee: b.platformFee ?? undefined,
+                stripeFee: b.stripeFee ?? undefined,
+                netPayout: b.netPayout ?? b.baseServiceAmount,
                 petNames,
                 review: b.review,
               }
@@ -214,10 +217,7 @@ function ContractorPaymentsPageContent() {
   }, [])
 
   // Payment summary calculations with new fee structure
-  const getGigNetPayout = (gig: PaymentGig) => {
-    if (gig.netPayout !== undefined) return gig.netPayout
-    return gig.amount - (gig.platformFee ?? gig.amount * 0.05) - (gig.stripeFee ?? (gig.amount * 0.029 + 0.3))
-  }
+  const getGigNetPayout = (gig: PaymentGig) => sitterEarnings({ ...gig, paymentAmount: gig.amount })
 
   const totalNetPayout = gigs
     .filter((gig) => gig.paymentStatus === 'paid')
@@ -239,6 +239,7 @@ function ContractorPaymentsPageContent() {
     gigs.filter((gig) => gig.paymentStatus === 'paid').forEach(gig => {
       try {
         const date = new Date(gig.date)
+        if (Number.isNaN(date.getTime())) return
         const monthYear = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
         const monthName = date.toLocaleString('default', { month: 'short', year: 'numeric' })
 
@@ -261,9 +262,7 @@ function ContractorPaymentsPageContent() {
       }
     })
 
-    return Object.values(monthlyData).sort((a, b) =>
-      new Date(b.month).getTime() - new Date(a.month).getTime()
-    )
+    return Object.entries(monthlyData).sort(([a], [b]) => b.localeCompare(a)).map(([, value]) => value)
   }
 
   const monthlyEarnings = getMonthlyEarnings()
@@ -271,7 +270,8 @@ function ContractorPaymentsPageContent() {
   // Helper to format date(s) like booking-list
   const safeDateString = (date: string) => {
     if (!date) return ''
-    try { return new Date(date).toLocaleString() } catch { return '' }
+    const d = new Date(date)
+    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
   }
   const getGigDisplayDate = (g: PaymentGig) => {
     // If you add endDate to PaymentGig, use it here
@@ -574,7 +574,7 @@ function ContractorPaymentsPageContent() {
               >
                 {awaitingReleaseGigs.length} awaiting release
               </Button>
-              <Badge className="border-purple-200 bg-purple-100 text-purple-700">{paidGigsCount} paid gigs</Badge>
+              <Badge className="border-purple-200 bg-purple-100 text-purple-700">{plural(paidGigsCount, 'paid gig')}</Badge>
               <Badge className="border-slate-200 bg-slate-100 text-slate-700">${avgEarningPerGig.toFixed(2)} avg per gig</Badge>
             </div>
           }
@@ -583,7 +583,7 @@ function ContractorPaymentsPageContent() {
         <Tabs value={activeWorkspaceTab} onValueChange={(value) => setActiveWorkspaceTab(value as typeof activeWorkspaceTab)} className="space-y-6">
           <TabsList className="grid h-12 w-full grid-cols-3 rounded-2xl border border-slate-200 bg-white/90 p-1 shadow-sm lg:w-[34rem]">
             <TabsTrigger value="paid-gigs" className="rounded-xl text-sm font-medium data-[state=active]:bg-slate-900 data-[state=active]:text-white">
-              Paid Gigs
+              Gigs
             </TabsTrigger>
             <TabsTrigger value="monthly-earnings" className="rounded-xl text-sm font-medium data-[state=active]:bg-slate-900 data-[state=active]:text-white">
               Monthly Earnings
@@ -639,7 +639,7 @@ function ContractorPaymentsPageContent() {
             {filteredGigs.length === 0 ? (
               <EmptyState
                 icon={<DollarSign className="h-10 w-10 text-slate-400" />}
-                title="No paid gigs found"
+                title="No gigs found"
                 description="Try adjusting your search or filters to see more payment activity."
                 className="bg-muted/20 p-8"
               >
@@ -676,7 +676,7 @@ function ContractorPaymentsPageContent() {
                         data-contractor-payment-gig-slide="true"
                         className="block w-[76vw] min-w-[16.25rem] max-w-[17.5rem] shrink-0 snap-center snap-always sm:w-auto sm:min-w-0 sm:max-w-none"
                       >
-                        <Card className="flex h-[17.75rem] flex-col rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md sm:h-full">
+                        <Card className="flex h-full flex-col rounded-[1.5rem] max-sm:min-h-[17.75rem] border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md sm:h-full">
                           <CardHeader className="flex flex-row items-start justify-between gap-4 pb-3">
                             <div className="min-w-0">
                               <CardTitle className="truncate text-base font-semibold text-slate-900 sm:text-lg">{gig.serviceName || gig.serviceType}</CardTitle>
@@ -696,7 +696,7 @@ function ContractorPaymentsPageContent() {
                               </div>
                               <div className="rounded-xl bg-green-50 px-3 py-2.5 ring-1 ring-green-200">
                                 <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-green-700">Net payout</div>
-                                <div className="mt-1 font-semibold text-slate-900">${(gig.netPayout ?? (gig.amount - (gig.platformFee ?? gig.amount * 0.05) - (gig.stripeFee ?? (gig.amount * 0.029 + 0.3)))).toFixed(2)}</div>
+                                <div className="mt-1 font-semibold text-slate-900">${getGigNetPayout(gig).toFixed(2)}</div>
                               </div>
                               <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-slate-200">
                                 <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-600">Gross amount</div>
@@ -743,7 +743,7 @@ function ContractorPaymentsPageContent() {
                         Page {activeDesktopPage} of {desktopPageCount}
                       </p>
                       <p className="text-xs text-slate-500">
-                        Showing {visibleGigs.length} of {filteredGigs.length} paid gigs
+                        Showing {visibleGigs.length} of {filteredGigs.length} gigs
                       </p>
                     </div>
 
@@ -897,7 +897,7 @@ function ContractorPaymentsPageContent() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between rounded-xl bg-green-50 px-4 py-3 ring-1 ring-green-200">
                     <span className="text-sm font-semibold text-green-900">Your Earnings</span>
-                    <span className="text-xl font-bold text-green-600">${detailGig?.netPayout?.toFixed(2) ?? (((detailGig?.amount || 0) - (detailGig?.platformFee || (detailGig?.amount || 0) * 0.05) - ((detailGig?.amount || 0) * 0.029 + 0.3)).toFixed(2))}</span>
+                    <span className="text-xl font-bold text-green-600">${getGigNetPayout(detailGig).toFixed(2)}</span>
                   </div>
                   <div className="rounded-xl border border-green-200 bg-green-50 p-3">
                     <p className="text-sm text-green-800">

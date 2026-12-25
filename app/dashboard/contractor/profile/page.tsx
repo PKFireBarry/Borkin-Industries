@@ -1,4 +1,5 @@
 "use client"
+import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useState, useCallback, useRef } from 'react'
 import { useRequireRole } from '../../use-require-role'
 import { useUser } from '@clerk/nextjs'
@@ -578,7 +579,7 @@ function ContractorProfilePageContent() {
               <p className="mt-1 text-xs text-slate-600">Share these active discounts with clients.</p>
             </div>
             <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-600">
-              {coupons.length} coupons
+              {plural(coupons.length, 'coupon')}
             </div>
           </div>
         </div>
@@ -758,7 +759,7 @@ function ContractorProfilePageContent() {
                   <div className="space-y-3">
                     <div>
                       <h2 className="text-2xl font-bold text-slate-900">{form.name || 'Your Name'}</h2>
-                      <p className="mt-1 text-sm text-slate-600">{serviceOfferings.length} services listed</p>
+                      <p className="mt-1 text-sm text-slate-600">{plural(serviceOfferings.length, 'service')} listed</p>
                     </div>
 
                     <div className="space-y-2 text-sm text-slate-600">
@@ -1227,7 +1228,7 @@ function ContractorProfilePageContent() {
                   Contractor profile
                 </Badge>
                 <Badge variant="secondary" className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-medium text-slate-600">
-                  {serviceOfferings.length} services listed
+                  {plural(serviceOfferings.length, 'service')} listed
                 </Badge>
               </>
             }

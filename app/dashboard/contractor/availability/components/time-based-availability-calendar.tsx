@@ -335,6 +335,7 @@ export function TimeBasedAvailabilityCalendar({
                 <Button
                   variant="outline"
                   onClick={goToPreviousMonth}
+                  aria-label="Previous month"
                   className="h-8 w-8 rounded-full p-0 hover:bg-slate-100"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -342,6 +343,7 @@ export function TimeBasedAvailabilityCalendar({
                 <Button
                   variant="outline"
                   onClick={goToNextMonth}
+                  aria-label="Next month"
                   className="h-8 w-8 rounded-full p-0 hover:bg-slate-100"
                 >
                   <ChevronRight className="w-4 h-4" />

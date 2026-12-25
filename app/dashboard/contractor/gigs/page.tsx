@@ -1,4 +1,7 @@
 "use client"
+import { DeclineDialog } from '../components/decline-dialog'
+import { NotStartedWarning } from '../components/not-started-warning'
+import { sitterEarnings } from '@/lib/booking/earnings'
 import { formatClockTime } from '@/lib/utils'
 import { useRequireRole } from '../../use-require-role'
 import { Suspense, useState, useEffect, useRef } from 'react'
@@ -261,6 +264,7 @@ function ContractorGigsPageContent() {
   const [bookedPetsDetails, setBookedPetsDetails] = useState<Pet[]>([])
   const [cancelGigId, setCancelGigId] = useState<string | null>(null)
   const [confirmCompleteGigId, setConfirmCompleteGigId] = useState<string | null>(null)
+  const [declineGigId, setDeclineGigId] = useState<string | null>(null)
   const [cancelError, setCancelError] = useState<string | null>(null)
   const [isCancelling, setIsCancelling] = useState(false)
   const [expandedPetIndex, setExpandedPetIndex] = useState<number>(0)
@@ -746,16 +750,7 @@ function ContractorGigsPageContent() {
     return safeDateString(start);
   };
 
-  // Helper for net payout
-  const getNetPayout = (gig: Gig) => {
-    if (typeof gig.netPayout === 'number') return gig.netPayout
-    if (typeof gig.paymentAmount === 'number') {
-      const platformFee = gig.platformFee ?? gig.paymentAmount * 0.05
-      const stripeFee = gig.stripeFee ?? (gig.paymentAmount * 0.029 + 0.3)
-      return +(gig.paymentAmount - platformFee - stripeFee).toFixed(2)
-    }
-    return 0
-  }
+  const getNetPayout = (gig: Gig) => sitterEarnings(gig)
 
   // PetDetailItem helper component
   const PetDetailItem = ({ icon: Icon, label, value }: { icon: React.ElementType, label: string, value?: string | number | null }) => (
@@ -919,31 +914,6 @@ function ContractorGigsPageContent() {
     }
   }, [activeDesktopPage, desktopPaginationHeight, isDesktopViewport, sortedFilteredGigs.length])
 
-  useEffect(() => {
-    if (isDesktopViewport) {
-      gigRailContainerRef.current?.style.removeProperty('--rail-card-height')
-      return
-    }
-
-    const updateMobileRailCardHeight = () => {
-      const railContainer = gigRailContainerRef.current
-      if (!railContainer) return
-
-      const topOffset = railContainer.getBoundingClientRect().top
-      const dotsAndBottomSpacing = 22
-      const nextCardHeight = Math.max(260, window.innerHeight - topOffset - dotsAndBottomSpacing)
-
-      railContainer.style.setProperty('--rail-card-height', `${nextCardHeight}px`)
-    }
-
-    const frameId = window.requestAnimationFrame(updateMobileRailCardHeight)
-    window.addEventListener('resize', updateMobileRailCardHeight)
-
-    return () => {
-      window.cancelAnimationFrame(frameId)
-      window.removeEventListener('resize', updateMobileRailCardHeight)
-    }
-  }, [isDesktopViewport, visibleGigs.length])
 
   if (!isLoaded || !isAuthorized) return null
   if (loading) {
@@ -1035,7 +1005,7 @@ function ContractorGigsPageContent() {
                         data-contractor-gig-slide="true"
                         className="block w-[76vw] min-w-[16.25rem] max-w-[17.5rem] shrink-0 snap-center snap-always lg:w-auto lg:min-w-0 lg:max-w-none"
                       >
-                        <Card className="group flex h-[var(--rail-card-height,24rem)] flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg sm:h-full">
+                        <Card className="group flex h-full flex-col overflow-hidden rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-all duration-300 hover:shadow-lg sm:h-full">
                    {/* Header Section */}
                   <div className="flex min-h-0 flex-1 flex-col p-4 pb-4 sm:p-5 sm:pb-4 lg:p-5 lg:pb-4">
                     <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -1188,7 +1158,7 @@ function ContractorGigsPageContent() {
                            <Button
                               variant="outline"
                               disabled={actionLoading?.gigId === gig.id}
-                              onClick={() => handleDecline(gig.id)}
+                              onClick={() => setDeclineGigId(gig.id)}
                               size="pillSm"
                               className="w-full justify-center border-red-200 bg-red-50/60 text-red-600 hover:border-red-300 hover:bg-red-50"
                             >
@@ -1660,6 +1630,16 @@ function ContractorGigsPageContent() {
             </div>
           </ModalShell>
         </Dialog>
+        <DeclineDialog
+          open={!!declineGigId}
+          busy={actionLoading?.action === 'decline'}
+          onClose={() => setDeclineGigId(null)}
+          onConfirm={async () => {
+            if (!declineGigId) return
+            await handleDecline(declineGigId)
+            setDeclineGigId(null)
+          }}
+        />
         <Dialog open={!!confirmCompleteGigId} onOpenChange={(open) => !open && setConfirmCompleteGigId(null)}>
           <ModalShell maxWidth="lg" aria-labelledby="contractorGigCompleteTitle">
             <div className="flex h-full min-h-0 flex-col">
@@ -1679,6 +1659,7 @@ function ContractorGigsPageContent() {
                   <p className="text-sm text-slate-700">
                     Marking a gig complete tells the client the booking is finished and starts the payment confirmation flow.
                   </p>
+                  <NotStartedWarning startDate={gigs.find((g) => g.id === confirmCompleteGigId)?.startDate} />
                   <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
                     Only continue if you have fully completed the service. If anything is still outstanding, choose Cancel and return later.
                   </div>
