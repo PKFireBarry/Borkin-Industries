@@ -347,6 +347,12 @@ export default function ContractorApplyPage() {
       
       console.log('Application submitted with ID:', docRef.id);
       setSuccess(true);
+      // The application is in either way, so a problem with the emails is not shown.
+      fetch('/api/notifications/application-submitted', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ applicationId: docRef.id }),
+      }).catch((emailError) => console.error('Application emails not sent:', emailError))
     } catch (err) {
       console.error('Error submitting application:', err);
       setError('Failed to submit application. Please try again.');

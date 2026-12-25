@@ -115,6 +115,10 @@ export async function getAllContractorApplications() {
   })
 }
 
+export async function getContractorApplicationStatus(applicationId: string): Promise<string | undefined> {
+  return (await getDoc(doc(db, 'contractorApplications', applicationId))).data()?.status
+}
+
 export async function updateContractorApplicationStatus(applicationId: string, status: string) {
   const appRef = doc(db, 'contractorApplications', applicationId)
   await updateDoc(appRef, { status })

@@ -58,6 +58,8 @@ export interface Booking {
   contractorCompletedAt?: string
   completionRemindersSent?: number
   lastReminderSentAt?: string | null
+  /** The start day each visit reminder was last sent for. */
+  visitReminders?: { week?: string; day?: string }
   autoReleased?: boolean
   // Set when the automatic release failed, so it is not tried again
   autoReleaseError?: string

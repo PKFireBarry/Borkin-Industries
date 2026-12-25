@@ -17,6 +17,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     { href: '/admin/services', label: 'Services' },
     { href: '/admin/bookings', label: 'Bookings' },
     { href: '/admin/coupons', label: 'Coupons' },
+    { href: '/admin/emails', label: 'Emails' },
     { href: '/admin/preview', label: 'Preview Portal' },
   ]
 

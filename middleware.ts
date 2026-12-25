@@ -8,6 +8,7 @@ const isPublicApi = createRouteMatcher([
   '/api/contact',
   '/api/cron/(.*)', // checks its own secret
   '/api/bookings/complete-from-email', // checks a signed link
+  '/api/email/unsubscribe', // checks a signed link
   '/api/forms/w9-template', // the blank tax form
 ])
 
