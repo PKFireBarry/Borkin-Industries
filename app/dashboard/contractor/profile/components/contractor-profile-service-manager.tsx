@@ -230,37 +230,6 @@ export function ContractorProfileServiceManager({
     }
   }, [activeDesktopPage, desktopPageCount])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const mediaQuery = window.matchMedia('(max-width: 639px)')
-
-    const updateMobileRailCardHeight = () => {
-      if (!mediaQuery.matches) {
-        railContainerRef.current?.style.removeProperty('--rail-card-height')
-        return
-      }
-
-      const railContainer = railContainerRef.current
-      if (!railContainer) return
-
-      const topOffset = railContainer.getBoundingClientRect().top
-      const dotsAndBottomSpacing = 28
-      const nextCardHeight = Math.max(260, window.innerHeight - topOffset - dotsAndBottomSpacing)
-
-      railContainer.style.setProperty('--rail-card-height', `${nextCardHeight}px`)
-    }
-
-    const frameId = window.requestAnimationFrame(updateMobileRailCardHeight)
-    window.addEventListener('resize', updateMobileRailCardHeight)
-    mediaQuery.addEventListener('change', updateMobileRailCardHeight)
-
-    return () => {
-      window.cancelAnimationFrame(frameId)
-      window.removeEventListener('resize', updateMobileRailCardHeight)
-      mediaQuery.removeEventListener('change', updateMobileRailCardHeight)
-    }
-  }, [localOfferings.length])
 
   useEffect(() => {
     if (!isDesktopViewport) {
@@ -310,10 +279,10 @@ export function ContractorProfileServiceManager({
         key={offering.serviceId}
         ref={attachRef ? firstServiceCardRef : undefined}
         data-contractor-service-slide="true"
-        className="block w-[calc(100vw-3rem)] min-w-[calc(100vw-3rem)] max-w-none shrink-0 snap-center snap-always sm:w-auto sm:min-w-0 sm:max-w-none"
+        className="block w-[76vw] min-w-[16.25rem] max-w-[20rem] shrink-0 snap-center snap-always sm:w-auto sm:min-w-0 sm:max-w-none"
       >
         <Card className="flex h-full rounded-[1.5rem] border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
-          <CardContent className="flex min-h-[15rem] flex-1 flex-col gap-4 p-4 sm:p-5 h-[var(--rail-card-height,24rem)] sm:h-full">
+          <CardContent className="flex min-h-[15rem] flex-1 flex-col gap-4 p-4 sm:p-5 sm:h-full">
             <div className="flex min-h-0 flex-1 flex-col">
               <div className="flex min-h-[3rem] items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10 text-primary">

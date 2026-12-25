@@ -426,37 +426,6 @@ function ContractorProfilePageContent() {
     }
   }, [activeCouponDesktopPage, couponDesktopPageCount])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-
-    const mediaQuery = window.matchMedia('(max-width: 639px)')
-
-    const updateCouponRailCardHeight = () => {
-      if (!mediaQuery.matches) {
-        couponRailContainerRef.current?.style.removeProperty('--coupon-rail-card-height')
-        return
-      }
-
-      const railContainer = couponRailContainerRef.current
-      if (!railContainer) return
-
-      const topOffset = railContainer.getBoundingClientRect().top
-      const dotsAndBottomSpacing = 28
-      const nextCardHeight = Math.max(260, window.innerHeight - topOffset - dotsAndBottomSpacing)
-
-      railContainer.style.setProperty('--coupon-rail-card-height', `${nextCardHeight}px`)
-    }
-
-    const frameId = window.requestAnimationFrame(updateCouponRailCardHeight)
-    window.addEventListener('resize', updateCouponRailCardHeight)
-    mediaQuery.addEventListener('change', updateCouponRailCardHeight)
-
-    return () => {
-      window.cancelAnimationFrame(frameId)
-      window.removeEventListener('resize', updateCouponRailCardHeight)
-      mediaQuery.removeEventListener('change', updateCouponRailCardHeight)
-    }
-  }, [coupons.length])
 
   useEffect(() => {
     if (!isDesktopViewport) {
@@ -591,17 +560,17 @@ function ContractorProfilePageContent() {
               couponRailRef.current = node
             }}
             onScroll={handleCouponRailScroll}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-[8vw] pl-[8vw] pr-[8vw] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pl-0 sm:pr-0 lg:grid-cols-3 2xl:grid-cols-4"
+            className="flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-[12vw] pl-[12vw] pr-[12vw] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:grid sm:grid-cols-2 sm:gap-4 sm:overflow-visible sm:pl-0 sm:pr-0 lg:grid-cols-3 2xl:grid-cols-4"
           >
             {visibleCoupons.map((coupon, index) => (
               <div
                 key={coupon.id}
                 ref={index === 0 ? firstCouponCardRef : undefined}
                 data-contractor-coupon-slide="true"
-                className="block w-[calc(100vw-3rem)] min-w-[calc(100vw-3rem)] max-w-none shrink-0 snap-center snap-always sm:w-auto sm:min-w-0 sm:max-w-none"
+                className="block w-[76vw] min-w-[16.25rem] max-w-[20rem] shrink-0 snap-center snap-always sm:w-auto sm:min-w-0 sm:max-w-none"
               >
                 <Card className="flex h-full rounded-[1.5rem] border border-green-200 bg-white shadow-sm">
-                  <CardContent className="flex h-[var(--coupon-rail-card-height,21rem)] min-h-[12.5rem] flex-1 flex-col gap-3 p-4 sm:h-full sm:p-4">
+                  <CardContent className="flex min-h-[12.5rem] flex-1 flex-col gap-3 p-4 sm:h-full sm:p-4">
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-3 min-h-[2.75rem]">
                         <div className="min-w-0">
