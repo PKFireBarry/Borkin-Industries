@@ -1,7 +1,7 @@
 import Stripe from 'stripe'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { db } from '@/firebase'
-import { sendBookingCompletedReceipt } from '@/lib/email/notifications'
+import { sendBookingCompletedReceipt, sendPaymentReleasedNotification } from '@/lib/email/notifications'
 import { getClientProfile } from '@/lib/firebase/client'
 import { getContractorProfile } from '@/lib/firebase/contractors'
 import { getAllPlatformServices } from '@/lib/firebase/services'
@@ -189,9 +189,11 @@ export async function captureBookingPayment(paymentIntentId: string, bookingId: 
       getAllPlatformServices(),
     ])
 
-    if (client?.email && contractor) {
-      await sendBookingCompletedReceipt(updatedBooking, client, contractor, services)
-    }
+    // Neither email can stop the other, or undo the payment.
+    await Promise.all([
+      client?.email && contractor && sendBookingCompletedReceipt(updatedBooking, client, contractor, services),
+      contractor?.email && sendPaymentReleasedNotification(updatedBooking, client, contractor, services),
+    ])
   } catch (emailError) {
     console.error('Error sending booking completion notification:', emailError)
   }

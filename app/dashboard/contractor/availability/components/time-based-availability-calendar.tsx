@@ -19,6 +19,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { DayAvailability, TimeSlot } from '@/types/contractor'
 import type { Booking } from '@/types/booking'
+import { bookingOnDay, today as todayInNewYork } from '@/lib/booking/calendar'
 
 interface TimeBasedAvailabilityCalendarProps {
   dailyAvailability: DayAvailability[]
@@ -69,7 +70,7 @@ export function TimeBasedAvailabilityCalendar({
 
   const daysInMonth = getDaysInMonth(calendarMonth.year, calendarMonth.month)
   const firstDay = new Date(calendarMonth.year, calendarMonth.month, 1).getDay()
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayInNewYork()
 
   // Get availability for a specific date
   const getDayAvailability = (date: string): DayAvailability | null => {
@@ -79,15 +80,7 @@ export function TimeBasedAvailabilityCalendar({
   // Get bookings for a specific date
   const getDayBookings = (date: string): AvailabilityCalendarBooking[] => {
     return existingBookings.filter(booking => {
-      const bookingStart = new Date(booking.startDate)
-      const bookingEnd = new Date(booking.endDate)
-      const checkDate = new Date(date)
-
-      bookingStart.setUTCHours(0, 0, 0, 0)
-      bookingEnd.setUTCHours(0, 0, 0, 0)
-      checkDate.setUTCHours(0, 0, 0, 0)
-
-      return checkDate >= bookingStart && checkDate <= bookingEnd
+      return bookingOnDay(booking, date)
     })
   }
 

@@ -25,7 +25,7 @@ export function createCompletionReminderEmail(
   }) || []
 
   const dashboardUrl = `${getBaseAppUrl()}/dashboard/bookings?bookingId=${booking.id}`
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
   const isFinalReminder = reminderNumber >= 2
   const subject = isFinalReminder
     ? 'Final reminder: please confirm your completed pet care service'

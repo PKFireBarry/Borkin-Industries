@@ -1,15 +1,9 @@
 import { db } from '../../firebase'
 import { collection, query, where, getDocs, doc, setDoc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore'
 import type { Booking } from '@/types/booking'
-import type { Contractor, DayAvailability, TimeSlot } from '@/types/contractor'
 import type { ContractorServiceOffering } from '@/types/service'
 import { getAllPlatformServices } from './services'
-import { 
-  addGigDatesToContractorCalendar, 
-  removeGigDatesFromContractorCalendar,
-  addGigTimeToContractorCalendar,
-  removeGigTimeFromContractorCalendar,
-} from './contractors'
+import { removeBookingFromCalendar } from './contractors'
 import { calculatePlatformFee, calculateStripeFee } from '@/lib/utils'
 import { api, currentUid, inBrowser } from './browser'
 import { validateBookingRequest } from './booking-conflicts'
@@ -391,7 +385,12 @@ export async function getGigsForContractor(contractorId: string): Promise<Bookin
   }
 }
 
-export async function updateBookingStatus(bookingId: string, status: Booking['status']): Promise<void> {
+/** The server checks the sitter is free, blocks their calendar and marks the booking accepted. */
+export async function acceptBooking(bookingId: string): Promise<void> {
+  await api('/api/bookings/accept', { bookingId })
+}
+
+export async function updateBookingStatus(bookingId: string, status: Exclude<Booking['status'], 'approved'>): Promise<void> {
   const bookingRef = doc(db, 'bookings', bookingId)
   
   // Get booking data first to access contractor and date information
@@ -423,110 +422,15 @@ export async function updateBookingStatus(bookingId: string, status: Booking['st
       }
     }
     
-    // Remove gig time/dates from contractor's calendar when cancelled
     try {
-      if (booking.time) {
-        await removeGigTimeFromContractorCalendar(
-          booking.contractorId,
-          booking.startDate,
-          booking.endDate,
-          { startTime: booking.time.startTime, endTime: booking.time.endTime }
-        )
-      } else {
-        await removeGigDatesFromContractorCalendar(booking.contractorId, booking.startDate, booking.endDate)
-      }
-      console.log(`Removed gig dates from contractor ${booking.contractorId}'s calendar for cancelled booking ${bookingId}`)
+      await removeBookingFromCalendar(booking.contractorId, { ...booking, id: bookingId })
     } catch (error) {
-      console.error('Failed to remove gig dates from contractor calendar:', error)
-      // Don't throw error here - we still want to cancel the booking even if calendar update fails
+      // The booking is still cancelled even if the calendar can't be updated.
+      console.error('Failed to take the booking off the calendar:', error)
     }
-    
+
     await updateDoc(bookingRef, { status, paymentStatus: paymentStatusToUpdate });
     return;
-  }
-  
-  // Handle approval - add time/dates to contractor's calendar
-  if (status === 'approved') {
-    try {
-      // Validate there is no conflict with contractor's existing availability blocks
-      const contractorRef = doc(db, 'contractors', booking.contractorId)
-      const contractorSnap = await getDoc(contractorRef)
-      if (!contractorSnap.exists()) {
-        throw new Error('Contractor not found for approval')
-      }
-      const contractor = contractorSnap.data() as Contractor
-      const availability = contractor.availability || {}
-      const unavailableDates: string[] = availability.unavailableDates || []
-      const dailyAvailability: DayAvailability[] = availability.dailyAvailability || []
-
-      const start = new Date(booking.startDate)
-      const end = new Date(booking.endDate)
-      start.setUTCHours(0,0,0,0)
-      end.setUTCHours(0,0,0,0)
-
-      const overlaps = (a: TimeSlot, b: TimeSlot) => a.startTime < b.endTime && a.endTime > b.startTime
-
-      // Build date list for validation
-      const dates: string[] = []
-      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        dates.push(d.toISOString().slice(0,10))
-      }
-
-      // Check if this is an overnight booking (crosses midnight)
-      const isOvernightBooking = booking.time && booking.time.startTime > booking.time.endTime && dates.length > 1
-
-      dates.forEach((iso, index) => {
-        // Full-day legacy blocks
-        if (unavailableDates.includes(iso)) {
-          throw new Error('Contractor is unavailable for one or more selected days')
-        }
-        const day = dailyAvailability.find(x => x.date === iso)
-        if (day?.isFullyUnavailable) {
-          throw new Error('Contractor is fully unavailable on one or more selected days')
-        }
-
-        if (booking.time && day?.unavailableSlots?.length) {
-          let req: TimeSlot
-
-          if (isOvernightBooking) {
-            // Handle overnight booking validation with proper time splits
-            if (index === 0) {
-              // First day: validate startTime to 23:59
-              req = { startTime: booking.time.startTime, endTime: "23:59" }
-            } else if (index === dates.length - 1) {
-              // Last day: validate 00:00 to endTime
-              req = { startTime: "00:00", endTime: booking.time.endTime }
-            } else {
-              // Middle days: check against full day unavailability (already handled above)
-              return
-            }
-          } else {
-            // Same-day booking: use original time slot
-            req = { startTime: booking.time.startTime, endTime: booking.time.endTime }
-          }
-
-          if (day.unavailableSlots.some(s => overlaps(req, s))) {
-            throw new Error('Selected time overlaps with contractor unavailability')
-          }
-        }
-      })
-
-      // Add gig time-based block if provided, otherwise full-day
-      if (booking.time) {
-        await addGigTimeToContractorCalendar(
-          booking.contractorId,
-          booking.startDate,
-          booking.endDate,
-          { startTime: booking.time.startTime, endTime: booking.time.endTime }
-        )
-      } else {
-        await addGigDatesToContractorCalendar(booking.contractorId, booking.startDate, booking.endDate)
-      }
-      console.log(`Added gig dates to contractor ${booking.contractorId}'s calendar for booking ${bookingId}`)
-    } catch (error) {
-      console.error('Failed to add gig dates to contractor calendar:', error)
-      // Don't throw error here - we still want to approve the booking even if calendar update fails
-    }
   }
   
   // Update booking status

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Booking } from '@/types/booking'
+import { bookingOnDay } from '@/lib/booking/calendar'
 
 interface CompactAvailabilityCalendarProps {
   unavailableDates?: string[] // YYYY-MM-DD format
@@ -61,13 +62,7 @@ export function CompactAvailabilityCalendar({
   const getDayBookings = useMemo(() => {
     return (isoDate: string) => {
       return bookings.filter(b => {
-        const bookingStart = new Date(b.startDate)
-        const bookingEnd = new Date(b.endDate)
-        const checkDate = new Date(isoDate)
-        bookingStart.setUTCHours(0, 0, 0, 0)
-        bookingEnd.setUTCHours(0, 0, 0, 0)
-        checkDate.setUTCHours(0, 0, 0, 0)
-        return checkDate >= bookingStart && checkDate <= bookingEnd
+        return bookingOnDay(b, isoDate)
       })
     }
   }, [bookings])

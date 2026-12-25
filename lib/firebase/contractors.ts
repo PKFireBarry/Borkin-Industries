@@ -2,9 +2,10 @@ import { db } from '../../firebase'
 import { collection, getDocs, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore'
 import type { Contractor } from '@/types/contractor'
 import type { ContractorServiceOffering } from '@/types/service'
-import type { DayAvailability, TimeSlot } from '@/types/contractor'
 import { getRandomQuestions } from '@/lib/screening/questions'
 import { api, currentUid, inBrowser } from '@/lib/firebase/browser'
+import { confirmedBookings } from '@/lib/firebase/booking-conflicts'
+import { withBooking, withoutBooking, type Dates } from '@/lib/booking/calendar'
 
 export async function getAllContractors(): Promise<Contractor[]> {
   if (inBrowser()) return api<Contractor[]>('/api/contractors')
@@ -13,247 +14,30 @@ export async function getAllContractors(): Promise<Contractor[]> {
   return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contractor))
 }
 
-/**
- * Add a time-range block to the contractor's calendar for each day in [startDate, endDate].
- * Uses the new time-based availability system: writes to availability.dailyAvailability[].unavailableSlots.
- * If dailyAvailability for a date does not exist, it will be created.
- */
-export async function addGigTimeToContractorCalendar(
-  contractorId: string,
-  startDate: string,
-  endDate: string,
-  time: { startTime: string; endTime: string }
-): Promise<void> {
-  try {
-    const contractorRef = doc(db, 'contractors', contractorId)
-    const contractorSnap = await getDoc(contractorRef)
-    if (!contractorSnap.exists()) {
-      throw new Error(`Contractor ${contractorId} not found`)
-    }
-
-    const contractor = contractorSnap.data() as Contractor
-    const dailyAvailability: DayAvailability[] = contractor.availability?.dailyAvailability || []
-
-    // Build list of dates (YYYY-MM-DD) between start and end inclusive
-    const dates: string[] = []
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-    start.setUTCHours(0, 0, 0, 0)
-    end.setUTCHours(0, 0, 0, 0)
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      dates.push(d.toISOString().slice(0, 10))
-    }
-
-    // Helper: check overlap between two time slots (HH:MM strings)
-    const overlaps = (a: TimeSlot, b: TimeSlot) => a.startTime < b.endTime && a.endTime > b.startTime
-
-    // Check if this is an overnight booking (crosses midnight)
-    const isOvernight = time.startTime > time.endTime && dates.length > 1
-
-    const updated: DayAvailability[] = [...dailyAvailability]
-
-    if (isOvernight) {
-      // Handle overnight booking spanning multiple days
-      dates.forEach((iso, index) => {
-        let timeSlot: TimeSlot
-
-        if (index === 0) {
-          // First day: startTime to end of day (23:59)
-          timeSlot = { startTime: time.startTime, endTime: "23:59" }
-        } else if (index === dates.length - 1) {
-          // Last day: start of day (00:00) to endTime
-          timeSlot = { startTime: "00:00", endTime: time.endTime }
-        } else {
-          // Middle days: mark as fully unavailable
-          const idx = updated.findIndex(d => d.date === iso)
-          if (idx === -1) {
-            updated.push({ date: iso, isFullyUnavailable: true, unavailableSlots: [] })
-          } else {
-            updated[idx] = { ...updated[idx], isFullyUnavailable: true }
-          }
-          return // Skip time slot logic for full days
-        }
-
-        // Apply time slot to this day
-        const idx = updated.findIndex(d => d.date === iso)
-        if (idx === -1) {
-          updated.push({ date: iso, isFullyUnavailable: false, unavailableSlots: [timeSlot] })
-        } else {
-          const day = updated[idx]
-          if (!day.isFullyUnavailable) {
-            const slots = [...(day.unavailableSlots || [])]
-            const hasOverlap = slots.some(s => overlaps(s, timeSlot))
-            if (!hasOverlap) {
-              slots.push(timeSlot)
-              slots.sort((a, b) => a.startTime.localeCompare(b.startTime))
-              updated[idx] = { ...day, unavailableSlots: slots }
-            }
-          }
-        }
-      })
-    } else {
-      // Handle same-day bookings or single-day bookings (existing logic)
-      for (const iso of dates) {
-        const idx = updated.findIndex(d => d.date === iso)
-        if (idx === -1) {
-          updated.push({ date: iso, isFullyUnavailable: false, unavailableSlots: [time] })
-        } else {
-          // If day is fully unavailable, keep as-is (already blocked all day)
-          const day = updated[idx]
-          if (day.isFullyUnavailable) continue
-          const slots = [...(day.unavailableSlots || [])]
-          // Avoid inserting overlapping duplicates
-          const hasOverlap = slots.some(s => overlaps(s, time))
-          if (!hasOverlap) {
-            slots.push(time)
-            slots.sort((a, b) => a.startTime.localeCompare(b.startTime))
-            updated[idx] = { ...day, unavailableSlots: slots }
-          }
-        }
-      }
-    }
-
-    await updateDoc(contractorRef, {
-      'availability.dailyAvailability': updated,
-      updatedAt: serverTimestamp(),
-    })
-  } catch (error) {
-    console.error('Error adding gig time to contractor calendar:', error)
-    throw new Error('Failed to update contractor calendar (time-based)')
-  }
+/** Puts an accepted booking on the sitter's calendar, on the days it falls in New York. */
+export async function addBookingToCalendar(contractorId: string, booking: Dates): Promise<void> {
+  const ref = doc(db, 'contractors', contractorId)
+  const snap = await getDoc(ref)
+  if (!snap.exists()) throw new Error(`Contractor ${contractorId} not found`)
+  const next = withBooking((snap.data() as Contractor).availability, booking)
+  await updateDoc(ref, {
+    'availability.unavailableDates': next.unavailableDates,
+    'availability.dailyAvailability': next.dailyAvailability,
+    updatedAt: serverTimestamp(),
+  })
 }
 
-/**
- * Remove a time-range block from the contractor's calendar for each day in [startDate, endDate].
- * If a day's unavailableSlots becomes empty, the day entry is removed (cleanup).
- */
-export async function removeGigTimeFromContractorCalendar(
-  contractorId: string,
-  startDate: string,
-  endDate: string,
-  time: { startTime: string; endTime: string }
-): Promise<void> {
-  try {
-    const contractorRef = doc(db, 'contractors', contractorId)
-    const contractorSnap = await getDoc(contractorRef)
-    if (!contractorSnap.exists()) {
-      throw new Error(`Contractor ${contractorId} not found`)
-    }
-
-    const contractor = contractorSnap.data() as Contractor
-    const dailyAvailability: DayAvailability[] = contractor.availability?.dailyAvailability || []
-
-    // Build list of dates (YYYY-MM-DD) between start and end inclusive
-    const dates: string[] = []
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-    start.setUTCHours(0, 0, 0, 0)
-    end.setUTCHours(0, 0, 0, 0)
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      dates.push(d.toISOString().slice(0, 10))
-    }
-
-    // Check if this is an overnight booking (crosses midnight)
-    const isOvernight = time.startTime > time.endTime && dates.length > 1
-
-    // Use a Map for efficient updates, then convert back to array
-    // This avoids index shifting issues when removing entries
-    const dayMap = new Map<string, DayAvailability>()
-    dailyAvailability.forEach(day => dayMap.set(day.date, { ...day }))
-
-    const hasManualAvailability = (day: DayAvailability) => Boolean(day.availableSlots && day.availableSlots.length > 0)
-
-    if (isOvernight) {
-      // Handle overnight booking removal spanning multiple days
-      dates.forEach((iso, index) => {
-        const day = dayMap.get(iso)
-        if (!day) return
-
-        if (index === 0) {
-          // First day: remove startTime to 23:59 slot
-          const targetSlot = { startTime: time.startTime, endTime: "23:59" }
-          const filtered = (day.unavailableSlots || []).filter(
-            s => !(s.startTime === targetSlot.startTime && s.endTime === targetSlot.endTime)
-          )
-          if (filtered.length === 0) {
-            if (day.isFullyUnavailable || hasManualAvailability(day)) {
-              dayMap.set(iso, { ...day, unavailableSlots: filtered })
-            } else {
-              dayMap.delete(iso)
-            }
-          } else {
-            dayMap.set(iso, { ...day, unavailableSlots: filtered })
-          }
-        } else if (index === dates.length - 1) {
-          // Last day: remove 00:00 to endTime slot
-          const targetSlot = { startTime: "00:00", endTime: time.endTime }
-          const filtered = (day.unavailableSlots || []).filter(
-            s => !(s.startTime === targetSlot.startTime && s.endTime === targetSlot.endTime)
-          )
-          if (filtered.length === 0) {
-            if (day.isFullyUnavailable || hasManualAvailability(day)) {
-              dayMap.set(iso, { ...day, unavailableSlots: filtered })
-            } else {
-              dayMap.delete(iso)
-            }
-          } else {
-            dayMap.set(iso, { ...day, unavailableSlots: filtered })
-          }
-        } else {
-          // Middle days: remove full unavailability flag
-          if (day.isFullyUnavailable) {
-            // If no slots, remove the entry entirely
-            if (!day.unavailableSlots || day.unavailableSlots.length === 0) {
-              if (hasManualAvailability(day)) {
-                dayMap.set(iso, { ...day, isFullyUnavailable: false })
-              } else {
-                dayMap.delete(iso)
-              }
-            } else {
-              // Keep the entry but mark as not fully unavailable
-              dayMap.set(iso, { ...day, isFullyUnavailable: false })
-            }
-          }
-        }
-      })
-    } else {
-      // Handle same-day or single-day booking removal
-      for (const iso of dates) {
-        const day = dayMap.get(iso)
-        if (!day) continue
-
-        // Skip if day is fully unavailable (blocked by something else)
-        if (day.isFullyUnavailable) continue
-
-        const filtered = (day.unavailableSlots || []).filter(
-          s => !(s.startTime === time.startTime && s.endTime === time.endTime)
-        )
-
-        if (filtered.length === 0) {
-          if (hasManualAvailability(day) || day.isFullyUnavailable) {
-            dayMap.set(iso, { ...day, unavailableSlots: filtered })
-          } else {
-            dayMap.delete(iso)
-          }
-        } else {
-          dayMap.set(iso, { ...day, unavailableSlots: filtered })
-        }
-      }
-    }
-
-    // Convert Map back to array
-    const updated = Array.from(dayMap.values())
-
-    await updateDoc(contractorRef, {
-      'availability.dailyAvailability': updated,
-      updatedAt: serverTimestamp(),
-    })
-
-    console.log(`Successfully removed gig time slots for contractor ${contractorId} on dates: ${dates.join(', ')}`)
-  } catch (error) {
-    console.error('Error removing gig time from contractor calendar:', error)
-    throw new Error('Failed to update contractor calendar (time-based)')
-  }
+/** Takes a cancelled or moved booking off the sitter's calendar. */
+export async function removeBookingFromCalendar(contractorId: string, booking: Dates & { id: string }): Promise<void> {
+  const ref = doc(db, 'contractors', contractorId)
+  const [snap, accepted] = await Promise.all([getDoc(ref), confirmedBookings(contractorId)])
+  if (!snap.exists()) throw new Error(`Contractor ${contractorId} not found`)
+  const next = withoutBooking((snap.data() as Contractor).availability, booking, accepted.filter((b) => b.id !== booking.id))
+  await updateDoc(ref, {
+    'availability.unavailableDates': next.unavailableDates,
+    'availability.dailyAvailability': next.dailyAvailability,
+    updatedAt: serverTimestamp(),
+  })
 }
 
 export async function getApprovedContractors(): Promise<Contractor[]> {
@@ -415,127 +199,6 @@ export async function allowReapplication(userId: string): Promise<void> {
 export async function setContractorApplicationPending(userId: string): Promise<void> {
   const contractorRef = doc(db, 'contractors', userId)
   await setDoc(contractorRef, { application: { status: 'pending' } }, { merge: true })
-}
-
-/**
- * Add approved gig dates to contractor's unavailable dates
- * This function is called when a gig is approved to block those dates in the contractor's calendar
- */
-export async function addGigDatesToContractorCalendar(contractorId: string, startDate: string, endDate: string): Promise<void> {
-  try {
-    const contractorRef = doc(db, 'contractors', contractorId)
-
-    // Get current contractor data
-    const contractorSnap = await getDoc(contractorRef)
-    if (!contractorSnap.exists()) {
-      throw new Error(`Contractor ${contractorId} not found`)
-    }
-
-    const contractor = contractorSnap.data() as Contractor
-    const currentUnavailableDates = contractor.availability?.unavailableDates || []
-
-    // Generate all dates in the range (inclusive)
-    const gigDates: string[] = []
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-
-    // Reset time to midnight to ensure consistent date handling
-    start.setUTCHours(0, 0, 0, 0)
-    end.setUTCHours(0, 0, 0, 0)
-
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const isoDate = d.toISOString().slice(0, 10) // YYYY-MM-DD format
-      gigDates.push(isoDate)
-    }
-
-    // Merge with existing unavailable dates and remove duplicates
-    const updatedUnavailableDates = [...new Set([...currentUnavailableDates, ...gigDates])]
-
-    // Update contractor availability
-    await updateDoc(contractorRef, {
-      'availability.unavailableDates': updatedUnavailableDates,
-      updatedAt: serverTimestamp()
-    })
-
-    console.log(`Added ${gigDates.length} gig dates to contractor ${contractorId}'s calendar:`, gigDates)
-  } catch (error) {
-    console.error('Error adding gig dates to contractor calendar:', error)
-    throw new Error('Failed to update contractor calendar')
-  }
-}
-
-/**
- * Remove cancelled gig dates from contractor's unavailable dates
- * This function is called when a gig is cancelled to free up those dates in the contractor's calendar
- * Also cleans up any corresponding entries in dailyAvailability for data consistency
- */
-export async function removeGigDatesFromContractorCalendar(contractorId: string, startDate: string, endDate: string): Promise<void> {
-  try {
-    const contractorRef = doc(db, 'contractors', contractorId)
-
-    // Get current contractor data
-    const contractorSnap = await getDoc(contractorRef)
-    if (!contractorSnap.exists()) {
-      throw new Error(`Contractor ${contractorId} not found`)
-    }
-
-    const contractor = contractorSnap.data() as Contractor
-    const currentUnavailableDates = contractor.availability?.unavailableDates || []
-    const currentDailyAvailability: DayAvailability[] = contractor.availability?.dailyAvailability || []
-
-    // Generate all dates in the range (inclusive)
-    const gigDates: string[] = []
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-
-    // Reset time to midnight to ensure consistent date handling
-    start.setUTCHours(0, 0, 0, 0)
-    end.setUTCHours(0, 0, 0, 0)
-
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const isoDate = d.toISOString().slice(0, 10) // YYYY-MM-DD format
-      gigDates.push(isoDate)
-    }
-
-    // Remove gig dates from unavailable dates (legacy array)
-    const updatedUnavailableDates = currentUnavailableDates.filter(date => !gigDates.includes(date))
-
-    const hasManualAvailability = (day: DayAvailability) => Boolean(day.availableSlots && day.availableSlots.length > 0)
-
-    // Also remove/clean up any entries in dailyAvailability for these dates
-    // This handles cases where the date might have been added to both systems
-    const updatedDailyAvailability = currentDailyAvailability.flatMap((day) => {
-      if (!gigDates.includes(day.date)) {
-        return [day]
-      }
-
-      if (day.isFullyUnavailable) {
-        if (hasManualAvailability(day) || (day.unavailableSlots && day.unavailableSlots.length > 0)) {
-          return [{ ...day, isFullyUnavailable: false }]
-        }
-
-        return []
-      }
-
-      if (!day.unavailableSlots || day.unavailableSlots.length === 0) {
-        return hasManualAvailability(day) ? [day] : []
-      }
-
-      return [day]
-    })
-
-    // Update contractor availability (both arrays)
-    await updateDoc(contractorRef, {
-      'availability.unavailableDates': updatedUnavailableDates,
-      'availability.dailyAvailability': updatedDailyAvailability,
-      updatedAt: serverTimestamp()
-    })
-
-    console.log(`Removed ${gigDates.length} gig dates from contractor ${contractorId}'s calendar:`, gigDates)
-  } catch (error) {
-    console.error('Error removing gig dates from contractor calendar:', error)
-    throw new Error('Failed to update contractor calendar')
-  }
 }
 
 export async function saveContractorFeedback(

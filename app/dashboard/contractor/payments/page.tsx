@@ -1,5 +1,7 @@
 "use client"
-import { sitterEarnings } from '@/lib/booking/earnings'
+import { sitterEarnings, waitingForOwner, waitingForRelease } from '@/lib/booking/earnings'
+import { localDay } from '@/lib/booking/calendar'
+import { BUSINESS_TIME_ZONE, calendarDay } from '@/lib/booking/pricing'
 import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useRequireRole } from '../../use-require-role'
@@ -34,6 +36,8 @@ interface PaymentGig {
   stripeFee?: number
   netPayout?: number
   petNames?: string
+  contractorCompleted?: boolean
+  clientCompleted?: boolean
   review?: { rating: number; comment?: string }
 }
 
@@ -181,6 +185,8 @@ function ContractorPaymentsPageContent() {
                 stripeFee: b.stripeFee ?? undefined,
                 netPayout: b.netPayout ?? b.baseServiceAmount,
                 petNames,
+                contractorCompleted: b.contractorCompleted === true,
+                clientCompleted: b.clientCompleted === true,
                 review: b.review,
               }
             }))
@@ -227,8 +233,8 @@ function ContractorPaymentsPageContent() {
       return acc + getGigNetPayout(gig)
   }, 0);
   const paidGigs = gigs.filter((gig) => gig.paymentStatus === 'paid')
-  const awaitingClientCompletionGigs = gigs.filter((gig) => gig.status === 'completed' && gig.paymentStatus !== 'paid')
-  const awaitingReleaseGigs = gigs.filter((gig) => gig.status === 'approved' && gig.paymentStatus === 'escrow')
+  const awaitingClientCompletionGigs = gigs.filter(waitingForOwner)
+  const awaitingReleaseGigs = gigs.filter(waitingForRelease)
   const paidGigsCount = paidGigs.length
   const avgEarningPerGig = paidGigsCount > 0 ? totalNetPayout / paidGigsCount : 0
 
@@ -238,8 +244,8 @@ function ContractorPaymentsPageContent() {
 
     gigs.filter((gig) => gig.paymentStatus === 'paid').forEach(gig => {
       try {
-        const date = new Date(gig.date)
-        if (Number.isNaN(date.getTime())) return
+        const date = localDay(gig.date)
+        if (!date) return
         const monthYear = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
         const monthName = date.toLocaleString('default', { month: 'short', year: 'numeric' })
 
@@ -270,8 +276,10 @@ function ContractorPaymentsPageContent() {
   // Helper to format date(s) like booking-list
   const safeDateString = (date: string) => {
     if (!date) return ''
-    const d = new Date(date)
-    return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+    const day = localDay(date)
+    if (!day) return ''
+    if (calendarDay(date) === date) return day.toLocaleDateString([], { dateStyle: 'medium' })
+    return new Date(date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short', timeZone: BUSINESS_TIME_ZONE })
   }
   const getGigDisplayDate = (g: PaymentGig) => {
     // If you add endDate to PaymentGig, use it here
@@ -285,11 +293,11 @@ function ContractorPaymentsPageContent() {
       return false
     }
 
-    if (summaryFilter === 'awaiting-client' && !(gig.status === 'completed' && gig.paymentStatus !== 'paid')) {
+    if (summaryFilter === 'awaiting-client' && !waitingForOwner(gig)) {
       return false
     }
 
-    if (summaryFilter === 'awaiting-release' && !(gig.status === 'approved' && gig.paymentStatus === 'escrow')) {
+    if (summaryFilter === 'awaiting-release' && !waitingForRelease(gig)) {
       return false
     }
 

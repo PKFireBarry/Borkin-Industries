@@ -24,6 +24,7 @@ import { RailDots } from '../components/rail-dots'
 import { useRequireRole } from '../use-require-role'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
 import { BankCard } from './bank-card'
+import { localDay } from '@/lib/booking/calendar'
 
 interface PaymentMethod {
   id: string
@@ -94,8 +95,8 @@ function formatTimestamp(timestamp: number) {
 function formatBookingDate(dateString?: string) {
   if (!dateString) return 'Date unavailable'
 
-  const parsedDate = new Date(dateString)
-  if (Number.isNaN(parsedDate.getTime())) return 'Date unavailable'
+  const parsedDate = localDay(dateString)
+  if (!parsedDate) return 'Date unavailable'
 
   return parsedDate.toLocaleDateString('en-US', {
     weekday: 'short',

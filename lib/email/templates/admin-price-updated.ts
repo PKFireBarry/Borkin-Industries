@@ -34,7 +34,7 @@ export function createAdminPriceUpdatedClientEmail(
     return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType, unit: s.unit }
   })
 
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
 
   const content = `
@@ -119,7 +119,7 @@ View booking: ${baseUrl}/dashboard/bookings
 If you have any questions, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {
@@ -149,7 +149,7 @@ export function createAdminPriceUpdatedContractorEmail(
     return { name: platform?.name || s.name || s.serviceId, price: s.price, paymentType: s.paymentType, unit: s.unit }
   })
 
-  const dateRange = formatBookingDateRange(booking.startDate, booking.endDate)
+  const dateRange = formatBookingDateRange(booking)
   const totalAmount = `$${booking.paymentAmount.toFixed(2)}`
   const baseServiceAmount = booking.baseServiceAmount || booking.services?.reduce((total, s) => total + s.price, 0) || 0
   const contractorEarnings = booking.baseServiceAmount
@@ -234,7 +234,7 @@ Review booking: ${baseUrl}/dashboard/contractor/gigs
 If you have any questions, please contact us at ${process.env.SMTP_FROM} or call us at 352-340-3659.
 
 Best regards,
-The Boorkin Industries Team
+The Borkin Industries Team
   `
 
   return {

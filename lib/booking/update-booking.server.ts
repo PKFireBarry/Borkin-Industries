@@ -3,9 +3,12 @@
 import Stripe from 'stripe'
 import { doc, getDoc, updateDoc } from 'firebase/firestore'
 import { db } from '@/firebase'
-import { removeGigDatesFromContractorCalendar, removeGigTimeFromContractorCalendar } from '@/lib/firebase/contractors'
+import { removeBookingFromCalendar } from '@/lib/firebase/contractors'
 import type { Booking } from '@/types/booking'
+import { newYorkTime, today } from './calendar'
+import { calendarDay } from './pricing'
 import { quoteBooking, QuoteError } from './quote.server'
+import { visitStart } from './visit-start'
 
 type BookingService = NonNullable<Booking['services']>[number]
 
@@ -27,14 +30,18 @@ export async function updateBooking(input: {
   if (booking.status === 'completed' || booking.status === 'cancelled') {
     throw new QuoteError('Cannot edit completed or cancelled bookings')
   }
-  if (booking.status === 'approved' && new Date(booking.startDate).getTime() - Date.now() < 48 * 3_600_000) {
+  if (booking.status === 'approved' && (visitStart(booking)?.getTime() ?? 0) - Date.now() < 48 * 3_600_000) {
     throw new QuoteError('Approved bookings can only be edited up to 48 hours before the scheduled start date')
   }
 
-  const startDate = input.newStartDate || booking.startDate
-  const endDate = input.newEndDate || booking.endDate
-  if (new Date(endDate) < new Date(startDate)) throw new QuoteError('End date cannot be before start date')
-  if (new Date(endDate).getTime() < Date.now() - 86_400_000) throw new QuoteError('End date cannot be in the past')
+  // Saved the way a new booking is: the chosen day and time in New York, as a moment.
+  const firstDay = calendarDay(input.newStartDate || booking.startDate)
+  const lastDay = calendarDay(input.newEndDate || booking.endDate)
+  if (lastDay < firstDay) throw new QuoteError('End date cannot be before start date')
+  if (lastDay < today()) throw new QuoteError('End date cannot be in the past')
+  const endTime = input.newEndTime || booking.time?.endTime || ''
+  const startDate = booking.time?.startTime ? newYorkTime(firstDay, booking.time.startTime) : firstDay
+  const endDate = endTime ? newYorkTime(lastDay, endTime) : lastDay
 
   // Services can only change while the sitter has not yet accepted.
   const booked = booking.services || []
@@ -71,18 +78,14 @@ export async function updateBooking(input: {
     }
   }
 
-  const datesChanged = startDate !== booking.startDate || endDate !== booking.endDate
+  const datesChanged =
+    firstDay !== calendarDay(booking.startDate) ||
+    lastDay !== calendarDay(booking.endDate) ||
+    endTime !== (booking.time?.endTime || '')
   const statusReverted = datesChanged && booking.status === 'approved'
   if (statusReverted) {
     // The sitter accepted the old dates, so free them and ask again.
-    if (booking.time?.startTime && booking.time?.endTime) {
-      await removeGigTimeFromContractorCalendar(booking.contractorId, booking.startDate, booking.endDate, {
-        startTime: booking.time.startTime,
-        endTime: booking.time.endTime,
-      })
-    } else {
-      await removeGigDatesFromContractorCalendar(booking.contractorId, booking.startDate, booking.endDate)
-    }
+    await removeBookingFromCalendar(booking.contractorId, booking)
   }
 
   const bookingRef = doc(db, 'bookings', booking.id)
@@ -96,7 +99,7 @@ export async function updateBooking(input: {
     endDate,
     numberOfDays: quote.days,
     status: statusReverted ? 'pending' : booking.status,
-    time: { ...(booking.time || {}), endTime: input.newEndTime || booking.time?.endTime || '' },
+    time: { ...(booking.time || {}), endTime },
     updatedAt: new Date().toISOString(),
     couponCode: quote.couponCode || '',
     couponDiscount: quote.couponDiscount / 100,

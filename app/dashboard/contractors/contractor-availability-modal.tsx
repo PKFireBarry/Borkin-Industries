@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Contractor } from '@/types/contractor'
+import { today as todayInNewYork } from '@/lib/booking/calendar'
 
 interface ContractorAvailabilityModalProps {
   contractor: Contractor
@@ -99,7 +100,7 @@ export function ContractorAvailabilityModal({ contractor, open, onClose }: Contr
             ))}
             {days.map((date) => {
               const dateStr = date.toISOString().slice(0, 10)
-              const isToday = dateStr === today.toISOString().slice(0, 10)
+              const isToday = dateStr === todayInNewYork()
               const isAvailable = availableDays.includes(dateStr)
               const isUnavailable = unavailableDays.includes(dateStr)
               let color = 'bg-gray-100 text-gray-400'

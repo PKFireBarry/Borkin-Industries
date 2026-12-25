@@ -1,5 +1,6 @@
 "use client"
 
+import { localDay } from '@/lib/booking/calendar'
 import { formatClockTime } from '@/lib/utils'
 import { Suspense, useEffect, useState } from 'react'
 import Link from 'next/link'
@@ -304,7 +305,7 @@ function DashboardHomePageContent() {
                   {bookingsTitle}
                 </CardTitle>
                 <p className="mt-1 text-[11px] text-slate-500 sm:text-sm">
-                  {nextBooking?.startDate ? `Next visit on ${format(parseISO(nextBooking.startDate), 'MMM d, yyyy')}` : 'Browse your latest booking activity'}
+                  {localDay(nextBooking?.startDate) ? `Next visit on ${format(localDay(nextBooking?.startDate)!, 'MMM d, yyyy')}` : 'Browse your latest booking activity'}
                 </p>
               </div>
               <Link href="/dashboard/bookings">
@@ -356,7 +357,7 @@ function DashboardHomePageContent() {
                             <div className="rounded-lg bg-blue-50 px-2 py-1.5 ring-1 ring-blue-200">
                               <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-blue-700">Date</div>
                               <div className="mt-1 font-medium text-slate-900">
-                                {booking.startDate ? format(parseISO(booking.startDate), 'MMM d') : 'TBD'}
+                                {localDay(booking.startDate) ? format(localDay(booking.startDate)!, 'MMM d') : 'TBD'}
                               </div>
                             </div>
                             <div className="rounded-lg bg-purple-50 px-2 py-1.5 ring-1 ring-purple-200">

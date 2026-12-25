@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { Booking } from '@/types/booking'
 import { bookingNights } from '@/lib/booking/pricing'
+import { bookingOnDay } from '@/lib/booking/calendar'
 
 interface DateRange {
   startDate: string | null
@@ -55,13 +56,7 @@ export function DateRangePicker({ value, onChange, minDate, className = '', unav
   const unavailableSet = new Set(unavailableDates)
   const getDayBookings = (isoDate: string) => {
     return (bookings || []).filter(b => {
-      const bookingStart = new Date(b.startDate)
-      const bookingEnd = new Date(b.endDate)
-      const checkDate = new Date(isoDate)
-      bookingStart.setUTCHours(0, 0, 0, 0)
-      bookingEnd.setUTCHours(0, 0, 0, 0)
-      checkDate.setUTCHours(0, 0, 0, 0)
-      return checkDate >= bookingStart && checkDate <= bookingEnd
+      return bookingOnDay(b, isoDate)
     })
   }
 

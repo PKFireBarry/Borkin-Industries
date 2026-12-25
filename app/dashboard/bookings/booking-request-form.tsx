@@ -35,7 +35,8 @@ import { cn } from '@/lib/utils'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import { MobileStepFooter } from '../components/mobile-step-footer'
 import { SectionHeader } from '../components/section-header'
-import { allNightly, billedUnits, isOvernightName, rateSuffix, serviceTotal, serviceUnits, withUnit } from '@/lib/booking/pricing'
+import { allNightly, billedUnits, bookingDays, isOvernightName, rateSuffix, serviceTotal, serviceUnits, withUnit } from '@/lib/booking/pricing'
+import { bookingBlocks, calendarBlocks, newYorkTime, overlapping, today } from '@/lib/booking/calendar'
 
 
 // REMOVED Unused constant
@@ -45,19 +46,6 @@ import { allNightly, billedUnits, isOvernightName, rateSuffix, serviceTotal, ser
 //   'Medication Administration',
 //   'Overnight Stay',
 // ]
-
-// Helper function (can be moved to utils if used elsewhere client-side)
-function calculateDays(startDateISO: string, endDateISO: string): number {
-  if (!startDateISO || !endDateISO) return 0;
-  const start = new Date(startDateISO);
-  const end = new Date(endDateISO);
-  start.setUTCHours(0, 0, 0, 0);
-  end.setUTCHours(0, 0, 0, 0);
-  if (end < start) return 0; // Or throw error, or handle negative days
-  const diffTime = Math.abs(end.getTime() - start.getTime());
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
-  return diffDays > 0 ? diffDays : 0;
-}
 
 // ---- Time formatting helpers for 12-hour UI with AM/PM ----
 type AmPm = 'AM' | 'PM'
@@ -393,7 +381,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
 
   // Update useEffect to calculate hours duration and handle coupon recalculation
   useEffect(() => {
-    const days = calculateDays(dateRange.startDate || '', dateRange.endDate || '');
+    const days = bookingDays(dateRange.startDate || '', dateRange.endDate || '');
     setNumberOfDays(days);
     setHoursPerDay(calculateHours(startTime, endTime));
 
@@ -454,7 +442,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
 
   // Validate booking conflicts when dates/times change
   useEffect(() => {
-    if (!selectedContractorId || !dateRange.startDate || !dateRange.endDate) {
+    if (!selectedContractorId || !dateRange.startDate || !dateRange.endDate || !startTime || !endTime) {
       setBookingConflicts([])
       return
     }
@@ -598,28 +586,14 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
     if (!dateRange.startDate || !dateRange.endDate) return setError('Please select a start and end date.');
     if (!startTime || !endTime) return setError('Please choose a start and end time.');
 
-    const days = calculateDays(dateRange.startDate, dateRange.endDate);
+    const days = bookingDays(dateRange.startDate, dateRange.endDate);
     if (days <= 0) return setError('End date must be after start date, for at least one day.');
 
     // Client-side availability validation against contractor's partial/full-day blocks
     const hasConflict = (() => {
       if (!contractorAvailability || !dateRange.startDate || !dateRange.endDate) return false
-      const start = new Date(dateRange.startDate)
-      const end = new Date(dateRange.endDate)
-      start.setUTCHours(0, 0, 0, 0)
-      end.setUTCHours(0, 0, 0, 0)
-      const unavailableDates = contractorAvailability.unavailableDates || []
-      const daily = contractorAvailability.dailyAvailability || []
-      const overlaps = (a: { startTime: string, endTime: string }, b: { startTime: string, endTime: string }) => a.startTime < b.endTime && a.endTime > b.startTime
-      for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-        const iso = d.toISOString().slice(0, 10)
-        if (unavailableDates.includes(iso)) return true
-        const day = daily.find(x => x.date === iso)
-        if (day?.isFullyUnavailable) return true
-        const slots = day?.unavailableSlots || []
-        if (slots.some(s => overlaps({ startTime, endTime }, { startTime: s.startTime, endTime: s.endTime }))) return true
-      }
-      return false
+      const wanted = bookingBlocks({ startDate: dateRange.startDate, endDate: dateRange.endDate, time: { startTime, endTime } })
+      return overlapping(wanted, calendarBlocks(contractorAvailability)).length > 0
     })()
 
     if (hasConflict) {
@@ -723,8 +697,8 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
         contractorPhone: selectedContractor?.phone || '',
         petIds: selectedPets,
         services: selectedServices,
-        startDate: new Date(`${dateRange.startDate}T${startTime}:00`).toISOString(),
-        endDate: new Date(`${dateRange.endDate}T${endTime}:00`).toISOString(),
+        startDate: newYorkTime(dateRange.startDate, startTime),
+        endDate: newYorkTime(dateRange.endDate, endTime),
         stripeCustomerId: profile.stripeCustomerId,
         totalAmount: totalPaymentAmount, // Total amount client pays (including fees)
         baseServiceAmount: Math.round(finalBaseAmountInDollars * 100), // Base service amount contractor receives (coupon-adjusted)
@@ -1235,7 +1209,7 @@ export function BookingRequestForm({ onSuccess, onClose, preselectedContractorId
             <DateRangePicker
               value={dateRange}
               onChange={(range) => setDateRange(range)}
-              minDate={new Date().toISOString().slice(0, 10)}
+              minDate={today()}
               unavailableDates={unavailableDatesForCalendar}
               bookings={contractorBookings}
               className="w-full"
@@ -1614,7 +1588,6 @@ interface ContractorScheduleViewProps {
 function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMinutes, onTimeSlotSelect }: ContractorScheduleViewProps) {
   const [daySchedule, setDaySchedule] = useState<{
     bookings: any[]
-    availableSlots: any[]
   } | null>(null)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -1624,16 +1597,11 @@ function ContractorScheduleView({ contractorId, selectedDate, serviceDurationMin
     const loadDaySchedule = async () => {
       setIsLoading(true)
       try {
-        const { getContractorSchedule } = await import('@/lib/firebase/booking-conflicts')
-        const schedule = await getContractorSchedule(contractorId, selectedDate, selectedDate)
-        if (schedule.length > 0) {
-          setDaySchedule(schedule[0])
-        } else {
-          setDaySchedule({ bookings: [], availableSlots: [] })
-        }
+        const { getContractorDay } = await import('@/lib/firebase/booking-conflicts')
+        setDaySchedule({ bookings: await getContractorDay(contractorId, selectedDate) })
       } catch (error) {
         console.error('Error loading contractor schedule:', error)
-        setDaySchedule({ bookings: [], availableSlots: [] })
+        setDaySchedule({ bookings: [] })
       } finally {
         setIsLoading(false)
       }

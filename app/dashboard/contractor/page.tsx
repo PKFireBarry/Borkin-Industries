@@ -1,8 +1,9 @@
 "use client"
 import { DeclineDialog } from './components/decline-dialog'
 import { OpensAtStart } from './components/opens-at-start'
-import { visitHasStarted } from '@/lib/booking/visit-start'
-import { sitterEarnings } from '@/lib/booking/earnings'
+import { visitHasStarted, visitStart } from '@/lib/booking/visit-start'
+import { localDay } from '@/lib/booking/calendar'
+import { sitterEarnings, waitingForPayment } from '@/lib/booking/earnings'
 import { plural } from '@/lib/plural'
 import { Suspense, useEffect, useState } from 'react'
 import { Card, CardContent, CardTitle, CardHeader } from '@/components/ui/card'
@@ -18,7 +19,7 @@ import { RailDots } from '../components/rail-dots'
 import { StatusBadge } from '../components/status-badge'
 import { useRailScroll } from '@/hooks/use-rail-scroll'
 import { getContractorProfile } from '@/lib/firebase/contractors'
-import { getGigsForContractor, setContractorCompleted, updateBookingStatus } from '@/lib/firebase/bookings'
+import { acceptBooking, getGigsForContractor, setContractorCompleted, updateBookingStatus } from '@/lib/firebase/bookings'
 import { getClientById } from '@/lib/firebase/client'
 import { Dialog, DialogFooter } from '@/components/ui/dialog'
 import type { Contractor } from '@/types/contractor'
@@ -33,7 +34,8 @@ import {
   Package,
 } from 'lucide-react'
 import Link from 'next/link'
-import { format, isAfter, isBefore, isSameMonth, parseISO } from 'date-fns'
+import { format, isSameMonth } from 'date-fns'
+import { toast } from 'sonner'
 import { ModalHeader } from '../components/modal-header'
 import { ModalShell } from '../components/modal-shell'
 
@@ -41,10 +43,8 @@ interface DashboardStats {
   totalGigs: number
   completedGigs: number
   totalEarnings: number
-  upcomingGigs: number
   averageRating: number
   totalReviews: number
-  pendingPayouts: number
   thisMonthEarnings: number
 }
 
@@ -69,10 +69,8 @@ function ContractorDashboardHomeContent() {
     totalGigs: 0,
     completedGigs: 0,
     totalEarnings: 0,
-    upcomingGigs: 0,
     averageRating: 0,
     totalReviews: 0,
-    pendingPayouts: 0,
     thisMonthEarnings: 0
   })
 
@@ -151,21 +149,11 @@ function ContractorDashboardHomeContent() {
         const thisMonthEarnings = enhancedBookings
           .filter(b => {
             if (b.status !== 'completed' || b.paymentStatus !== 'paid') return false
-            const bookingDate = b.startDate ? parseISO(b.startDate) : null
+            const bookingDate = localDay(b.startDate)
             return bookingDate && isSameMonth(bookingDate, now)
           })
           .reduce((sum, b) => sum + sitterEarnings(b), 0)
         
-        const upcomingGigs = enhancedBookings.filter(b => {
-          if (b.status === 'cancelled' || b.status === 'completed') return false
-          const bookingDate = b.startDate ? parseISO(b.startDate) : null
-          return bookingDate && isAfter(bookingDate, now)
-        }).length
-
-        const pendingPayouts = enhancedBookings.filter(b => 
-          b.status === 'completed' && b.paymentStatus === 'pending'
-        ).length
-
         // Calculate average rating
         const ratings = contractorProfile?.ratings || []
         const averageRating = ratings.length > 0 
@@ -176,10 +164,8 @@ function ContractorDashboardHomeContent() {
           totalGigs: enhancedBookings.length,
           completedGigs,
           totalEarnings,
-          upcomingGigs,
           averageRating,
           totalReviews: ratings.length,
-          pendingPayouts,
           thisMonthEarnings
         })
 
@@ -235,7 +221,7 @@ function ContractorDashboardHomeContent() {
   const handleDashboardAccept = async (bookingId: string) => {
     setActionLoading({ bookingId, action: 'accept' })
     try {
-      await updateBookingStatus(bookingId, 'approved')
+      await acceptBooking(bookingId)
 
       const approvedGig = bookings.find((booking) => booking.id === bookingId)
       if (approvedGig) {
@@ -271,6 +257,7 @@ function ContractorDashboardHomeContent() {
       await refreshDashboardBookings()
     } catch (error) {
       console.error('Error accepting booking from dashboard:', error)
+      toast.error(error instanceof Error ? error.message : 'Failed to accept gig', { duration: 10000 })
     } finally {
       setActionLoading(null)
     }
@@ -343,23 +330,26 @@ function ContractorDashboardHomeContent() {
     }
   }
 
-  const now = new Date()
   const recentBookings = bookings
     .filter(b => b.status === 'completed')
     .sort((a, b) => new Date(b.startDate || b.createdAt || 0).getTime() - new Date(a.startDate || a.createdAt || 0).getTime())
     .slice(0, 3)
 
-  const upcomingBookings = bookings
-    .filter(b => {
-      if (b.status === 'cancelled' || b.status === 'completed') return false
-      const bookingDate = b.startDate ? parseISO(b.startDate) : null
-      return bookingDate && isAfter(bookingDate, now)
-    })
-    .sort((a, b) => new Date(a.startDate || 0).getTime() - new Date(b.startDate || 0).getTime())
-    .slice(0, 3)
+  // Marked complete by the sitter, and not paid yet.
+  const pendingPayouts = bookings.filter(waitingForPayment).length
 
-  const displayBookings = upcomingBookings.length > 0 ? upcomingBookings : recentBookings
-  const bookingsTitle = upcomingBookings.length > 0 ? 'Upcoming Gigs' : 'Recent Gigs'
+  // An accepted gig stays until it is paid: the ones to mark complete, then what's
+  // coming up, then the ones waiting on the pet owner.
+  const stage = (b: EnhancedBooking) => (waitingForPayment(b) ? 2 : b.status === 'approved' && visitHasStarted(b) ? 0 : 1)
+  const active = bookings
+    .filter(b => b.status === 'approved' || (b.status === 'pending' && !visitHasStarted(b)))
+    .sort((a, b) => stage(a) - stage(b) || (visitStart(a)?.getTime() ?? 0) - (visitStart(b)?.getTime() ?? 0))
+  const at = (wanted: number) => active.filter(b => stage(b) === wanted)
+  const activeBookings = [...at(0), ...at(1).slice(0, 3), ...at(2)]
+
+  const displayBookings = activeBookings.length > 0 ? activeBookings : recentBookings
+  const bookingsTitle =
+    activeBookings.length === 0 ? 'Recent Gigs' : activeBookings.every(b => stage(b) === 1) ? 'Upcoming Gigs' : 'Current Gigs'
   const firstName = profile?.name?.split(' ')[0] || user?.firstName || 'there'
 
   const recentReviews = (profile?.ratings || [])
@@ -377,8 +367,8 @@ function ContractorDashboardHomeContent() {
   const formatSafeDate = (dateString: string | undefined | null, fallback: string = 'Date not available') => {
     if (!dateString) return fallback
     try {
-      const date = new Date(dateString)
-      if (isNaN(date.getTime())) return fallback
+      const date = localDay(dateString)
+      if (!date) return fallback
       return format(date, 'MMM d, yyyy')
     } catch (error) {
       console.warn('Invalid date format:', dateString, error)
@@ -442,7 +432,7 @@ function ContractorDashboardHomeContent() {
               <Badge className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-primary hover:bg-primary/10">
                 Contractor dashboard
               </Badge>
-              <Badge className="border-green-200 bg-green-100 text-green-700">{plural(stats.pendingPayouts, 'pending payout')}</Badge>
+              <Badge className="border-green-200 bg-green-100 text-green-700">{plural(pendingPayouts, 'pending payout')}</Badge>
             </>
           }
           meta={
@@ -621,7 +611,7 @@ function ContractorDashboardHomeContent() {
               <EmptyState
                 icon={<Package className="h-14 w-14 text-slate-400" />}
                 title="No gigs yet"
-                description={upcomingBookings.length === 0 && recentBookings.length === 0 ? 'Start accepting gigs to see them here.' : 'No upcoming gigs scheduled.'}
+                description="Start accepting gigs to see them here."
                 className="py-12"
               >
                 <Link href="/dashboard/contractor/gigs">
@@ -797,7 +787,7 @@ function ContractorDashboardHomeContent() {
                       <div>
                         <div className="mb-4 h-10 w-14 rounded-xl border border-amber-200/50 bg-gradient-to-br from-amber-200 to-amber-500 shadow-inner"></div>
                         <p className="text-[10px] uppercase tracking-[0.18em] text-slate-300">Pending payouts</p>
-                        <p className="mt-1 text-lg font-semibold text-white sm:text-xl">{stats.pendingPayouts}</p>
+                        <p className="mt-1 text-lg font-semibold text-white sm:text-xl">{pendingPayouts}</p>
                       </div>
                       <div className="text-right">
                         <p className="text-[10px] uppercase tracking-[0.18em] text-slate-300">Status</p>

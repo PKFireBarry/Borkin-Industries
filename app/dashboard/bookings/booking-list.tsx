@@ -33,7 +33,9 @@ import { MobileStepFooter } from '../components/mobile-step-footer'
 import { StatusBadge as DashboardStatusBadge } from '../components/status-badge'
 import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import { cn, formatClockTime } from '@/lib/utils'
-import { allNightly, durationText, isOvernightName, rateSuffix, rateText, serviceTotal, withUnit } from '@/lib/booking/pricing'
+import { allNightly, bookingDays, calendarDay, durationText, isOvernightName, rateSuffix, rateText, serviceTotal, withUnit } from '@/lib/booking/pricing'
+import { googleDates, localDay, today } from '@/lib/booking/calendar'
+import { visitStart } from '@/lib/booking/visit-start'
 
 interface BookingListProps {
   bookings: Booking[]
@@ -89,35 +91,15 @@ function calcEditTotal(services: any[], numDays: number) {
 // Helper to check if booking can be edited (48-hour restriction for approved bookings)
 function canEditBookingDates(booking: ExtendedBooking): boolean {
   if (booking.status !== 'approved') return true
-  const bookingStartDate = new Date(booking.startDate)
+  const bookingStartDate = visitStart(booking)
+  if (!bookingStartDate) return true
   const now = new Date()
   const hoursUntilBooking = (bookingStartDate.getTime() - now.getTime()) / (1000 * 60 * 60)
   return hoursUntilBooking >= 48
 }
 
-function normalizeDateOnly(dateValue?: string | null) {
-  if (!dateValue) return null
-
-  const match = dateValue.match(/^\d{4}-\d{2}-\d{2}/)
-  if (match) return match[0]
-
-  const parsed = new Date(dateValue)
-  if (Number.isNaN(parsed.getTime())) return null
-
-  return parsed.toISOString().split('T')[0]
-}
-
 function getBookingSortTimestamp(dateValue?: string | null) {
-  const normalizedDate = normalizeDateOnly(dateValue)
-  if (normalizedDate) {
-    const [year, month, day] = normalizedDate.split('-').map(Number)
-    return new Date(year, month - 1, day).getTime()
-  }
-
-  if (!dateValue) return 0
-
-  const parsed = new Date(dateValue)
-  return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime()
+  return localDay(dateValue)?.getTime() ?? 0
 }
 
 function getUpcomingBookingTimestamp(booking: ExtendedBooking) {
@@ -144,21 +126,7 @@ function getAllBookingsPriority(booking: ExtendedBooking) {
   return 5
 }
 
-// Update getGoogleCalendarUrl to use robust local date parsing
 function getGoogleCalendarUrl(booking: ExtendedBooking, contractorName: string, petNames: string[]): string {
-  function parseLocalDate(dateStr?: string) {
-    if (!dateStr) return null;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-      const [y, m, d] = dateStr.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-      const [datePart] = dateStr.split('T');
-      const [y, m, d] = datePart.split('-').map(Number);
-      return new Date(y, m - 1, d);
-    }
-    return new Date(dateStr);
-  }
   const title = `Pet Care for ${petNames.join(', ') || 'your pet'} with ${contractorName}`;
   const description = [
     `Contractor: ${contractorName}`,
@@ -166,25 +134,12 @@ function getGoogleCalendarUrl(booking: ExtendedBooking, contractorName: string, 
     booking.services && booking.services.length > 0 ? `Services: ${booking.services.map(s => s.name || s.serviceId).join(', ')}` : '',
     `Booking ID: ${booking.id}`,
   ].filter(Boolean).join('\n');
-  const startDate = parseLocalDate(booking.startDate);
-  const endDate = parseLocalDate(booking.endDate);
-  let startTime = booking.time?.startTime;
-  let endTime = booking.time?.endTime;
-  if (!startTime) startTime = '09:00';
-  if (!endTime) endTime = '17:00';
-  function toGoogleDate(date: Date, time: string) {
-    const [h, m] = time.split(':');
-    const d = new Date(date);
-    d.setHours(Number(h), Number(m), 0, 0);
-    return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-  }
-  const start = startDate ? toGoogleDate(startDate, startTime) : '';
-  const end = endDate ? toGoogleDate(endDate, endTime) : '';
   const url = new URL('https://calendar.google.com/calendar/render');
   url.searchParams.set('action', 'TEMPLATE');
   url.searchParams.set('text', title);
   url.searchParams.set('details', description);
-  if (start && end) url.searchParams.set('dates', `${start}/${end}`);
+  const dates = googleDates(booking);
+  if (dates) url.searchParams.set('dates', dates);
   return url.toString();
 }
 
@@ -514,8 +469,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   const editModalBookingId = editServicesModal.booking?.id
   useEffect(() => {
     if (editServicesModal.open && editServicesModal.booking) {
-      setEditStartDate(normalizeDateOnly(editServicesModal.booking.startDate))
-      setEditEndDate(normalizeDateOnly(editServicesModal.booking.endDate))
+      setEditStartDate(calendarDay(editServicesModal.booking.startDate) || null)
+      setEditEndDate(calendarDay(editServicesModal.booking.endDate) || null)
       setEditEndTime(editServicesModal.booking.time?.endTime || '17:00')
       setEditNumDays(editServicesModal.booking.numberOfDays || 1)
 
@@ -583,12 +538,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
   // Recalc numDays and total when end date/time or services change
   useEffect(() => {
     if (!editStartDate || !editEndDate) return
-    const start = new Date(editStartDate)
-    const end = new Date(editEndDate)
-    start.setUTCHours(0, 0, 0, 0)
-    end.setUTCHours(0, 0, 0, 0)
-    const diff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1
-    const numDays = diff > 0 ? diff : 1
+    const numDays = bookingDays(editStartDate, editEndDate) || 1
     setEditNumDays(numDays)
     setEditTotal(calcEditTotal(editServices, numDays))
   }, [editStartDate, editEndDate, editEndTime, editServices])
@@ -1037,23 +987,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
   // Refactored date/time display helper
   function getBookingDateTimeRange(b: ExtendedBooking) {
-    function parseLocalDate(dateStr?: string) {
-      if (!dateStr) return null;
-      // If format is YYYY-MM-DD, treat as local date
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-        const [y, m, d] = dateStr.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      }
-      // If ISO string, extract date part and treat as local
-      if (/^\d{4}-\d{2}-\d{2}T/.test(dateStr)) {
-        const [datePart] = dateStr.split('T');
-        const [y, m, d] = datePart.split('-').map(Number);
-        return new Date(y, m - 1, d);
-      }
-      return new Date(dateStr);
-    }
-    const start = parseLocalDate(b.startDate);
-    const end = parseLocalDate(b.endDate);
+    const start = localDay(b.startDate);
+    const end = localDay(b.endDate);
     const startTime = b.time?.startTime;
     const endTime = b.time?.endTime;
     if (!start || !end) return '';
@@ -1137,8 +1072,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
 
     const servicesChanged = editServicesModal.booking.status === 'pending' &&
       JSON.stringify(previousServices) !== JSON.stringify(editServices)
-    const datesChanged = editStartDate !== previousStartDate ||
-      editEndDate !== previousEndDate ||
+    const datesChanged = editStartDate !== calendarDay(previousStartDate) ||
+      editEndDate !== calendarDay(previousEndDate) ||
       editEndTime !== previousEndTime
 
     const shouldSendNotification = servicesChanged || datesChanged
@@ -1291,11 +1226,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                   className={cn('grid gap-3 sm:gap-4', isActiveDesktopTab && 'lg:flex-none lg:auto-rows-min lg:content-start')}
                 >
                   {visibleBookingsForTab.map((b, index) => {
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-                    const bookingDate = new Date(b.startDate);
-                    bookingDate.setHours(0, 0, 0, 0);
-                    const canEditServices = (b.status === 'approved' && canEditBookingDates(b)) || (b.status === 'pending' && bookingDate >= today);
+                    const canEditServices = (b.status === 'approved' && canEditBookingDates(b)) || (b.status === 'pending' && calendarDay(b.startDate) >= today());
                     const canMessage = bookingMessageEligibility[b.id] === true;
 
                     return (
@@ -2057,7 +1988,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                           </div>
                         </div>
 
-                        {editServicesModal.booking.status === 'approved' && (editStartDate !== editServicesModal.booking.startDate || editEndDate !== editServicesModal.booking.endDate) ? (
+                        {editServicesModal.booking.status === 'approved' && (editStartDate !== calendarDay(editServicesModal.booking.startDate) || editEndDate !== calendarDay(editServicesModal.booking.endDate) || editEndTime !== (editServicesModal.booking.time?.endTime || '17:00')) ? (
                           <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                             <p className="text-sm text-amber-800">Changing the dates of an approved booking will move it back to pending until the contractor re-approves it.</p>
                           </div>
@@ -2071,7 +2002,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                                 setEditStartDate(range.startDate)
                                 setEditEndDate(range.endDate)
                               }}
-                              minDate={new Date().toISOString().split('T')[0]}
+                              minDate={today()}
                               unavailableDates={unavailableDatesForCalendar}
                               className="w-full"
                               compact
