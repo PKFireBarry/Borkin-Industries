@@ -50,8 +50,8 @@ export async function GET(request: NextRequest) {
     const eligibleBookings = bookings.filter((booking) => (
       booking.status === 'approved' &&
       booking.paymentStatus === 'pending' &&
-      booking.contractorCompleted === true &&
-      booking.clientCompleted !== true
+      // Also when the owner marked it complete too, but never released the payment.
+      booking.contractorCompleted === true
     ))
 
     summary.scanned = eligibleBookings.length

@@ -1,7 +1,7 @@
 "use client"
 import { AutoReleaseNote } from '@/components/auto-release-note'
 import { DeclineDialog } from '../components/decline-dialog'
-import { OpensAtStart } from '../components/opens-at-start'
+import { OpensAtStart } from '@/components/opens-at-start'
 import { visitHasStarted } from '@/lib/booking/visit-start'
 import { sitterEarnings } from '@/lib/booking/earnings'
 import { formatClockTime } from '@/lib/utils'
