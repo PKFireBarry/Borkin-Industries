@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { BUSINESS_TIME_ZONE } from '@/lib/booking/pricing'
 import { visitHasStarted, visitStart } from '@/lib/booking/visit-start'
 
@@ -6,11 +7,11 @@ const day = new Intl.DateTimeFormat('en-US', { timeZone: BUSINESS_TIME_ZONE, wee
 const clock = new Intl.DateTimeFormat('en-US', { timeZone: BUSINESS_TIME_ZONE, hour: 'numeric', minute: '2-digit' })
 
 /** Says why Mark Complete is switched off. */
-export function OpensAtStart({ booking }: { booking: { startDate?: string; time?: { startTime?: string } | null } }) {
+export function OpensAtStart({ booking, className }: { booking: { startDate?: string; time?: { startTime?: string } | null }; className?: string }) {
   const start = visitStart(booking)
   if (!start || visitHasStarted(booking)) return null
   return (
-    <p className="mt-1.5 text-center text-xs font-medium text-slate-500">
+    <p className={cn('mt-1.5 text-center text-xs font-medium text-slate-500', className)}>
       Opens when the visit starts, {day.format(start)} at {clock.format(start)}
     </p>
   )

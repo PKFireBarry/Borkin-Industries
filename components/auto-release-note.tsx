@@ -46,7 +46,7 @@ export function AutoReleaseNote({ reader, doneVisit, className }: AutoReleaseNot
     const until = new Date(done + HOURS_48).toLocaleString('en-US', {
       weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York',
     })
-    text = `Your sitter marked this visit complete. Please confirm by ${until}. After that, the payment is released automatically.`
+    text = `Your sitter marked this visit complete. Please release the payment by ${until}. After that, it’s released automatically.`
   }
 
   return (

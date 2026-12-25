@@ -438,6 +438,11 @@ export async function updateBookingStatus(bookingId: string, status: Exclude<Boo
 }
 
 export async function setClientCompleted(bookingId: string, completed: boolean): Promise<void> {
+  // The server checks that the visit has started.
+  if (inBrowser()) {
+    await api('/api/bookings/client-completed', { bookingId, completed })
+    return
+  }
   const bookingRef = doc(db, 'bookings', bookingId)
   await updateDoc(bookingRef, {
     clientCompleted: completed,

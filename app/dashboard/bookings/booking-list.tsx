@@ -1,4 +1,5 @@
 import { AutoReleaseNote } from '@/components/auto-release-note'
+import { OpensAtStart } from '@/components/opens-at-start'
 import type { Booking } from '@/types/booking'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
@@ -36,7 +37,7 @@ import { useSwipeSteps } from '@/hooks/use-swipe-steps'
 import { cn, formatClockTime } from '@/lib/utils'
 import { allNightly, bookingDays, calendarDay, durationText, isOvernightName, rateSuffix, rateText, serviceTotal, withUnit } from '@/lib/booking/pricing'
 import { googleDates, localDay, today } from '@/lib/booking/calendar'
-import { visitStart } from '@/lib/booking/visit-start'
+import { visitHasStarted, visitStart } from '@/lib/booking/visit-start'
 
 interface BookingListProps {
   bookings: Booking[]
@@ -112,13 +113,12 @@ function getHistoricalBookingTimestamp(booking: ExtendedBooking) {
 }
 
 function getAllBookingsPriority(booking: ExtendedBooking) {
-  const needsClientCompletion =
+  const needsPaymentRelease =
     booking.status === 'approved' &&
     booking.paymentStatus === 'pending' &&
-    booking.contractorCompleted === true &&
-    booking.clientCompleted !== true
+    booking.contractorCompleted === true
 
-  if (needsClientCompletion) return 0
+  if (needsPaymentRelease) return 0
   if (booking.status === 'pending') return 1
   if (booking.status === 'approved') return 2
   if (booking.status === 'completed') return 3
@@ -1275,7 +1275,7 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                             </div>
                           )}
 
-                          {b.status === 'approved' && b.paymentStatus === 'pending' && b.contractorCompleted && !b.clientCompleted && (
+                          {b.status === 'approved' && b.paymentStatus === 'pending' && b.contractorCompleted && (
                             <AutoReleaseNote reader="owner" doneVisit={b} className="mb-3" />
                           )}
 
@@ -1326,10 +1326,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </Button>
                             )}
 
-                            {b.status === 'approved' && b.paymentStatus === 'pending' && !b.clientCompleted && (
+                            {b.status === 'approved' && b.paymentStatus === 'pending' && !b.clientCompleted && !b.contractorCompleted && (
                               <Button
                                 onClick={() => handleClientComplete(b.id)}
-                                disabled={isPending}
+                                disabled={isPending || !visitHasStarted(b)}
                                 size="pillSm"
                                 className="min-w-[8rem] flex-1 text-xs font-medium sm:flex-none sm:text-sm disabled:opacity-50"
                               >
@@ -1343,7 +1343,8 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </div>
                             )}
 
-                            {b.status === 'approved' && b.paymentStatus === 'pending' && b.clientCompleted && b.contractorCompleted && (
+                            {/* Once the sitter is done, one press confirms the visit and pays, so no payment is left waiting. */}
+                            {b.status === 'approved' && b.paymentStatus === 'pending' && b.contractorCompleted && (
                               <Button
                                 onClick={() => setPaymentConfirmModal({ open: true, booking: b })}
                                 disabled={isPending}
@@ -1364,6 +1365,10 @@ export function BookingList({ bookings: initialBookings, onNewBooking, initialBo
                               </Button>
                             )}
                           </div>
+
+                          {b.status === 'approved' && b.paymentStatus === 'pending' && !b.clientCompleted && !b.contractorCompleted && (
+                            <OpensAtStart booking={b} className="sm:text-left" />
+                          )}
 
                           {releasePaymentError && (
                             <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3">
