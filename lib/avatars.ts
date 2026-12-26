@@ -21,6 +21,9 @@ export const accountPicture = (user?: { hasImage?: boolean; imageUrl?: string } 
 // The start of a Clerk address for the initials it draws when there is no photo.
 const CLERK_INITIALS = 'https://img.clerk.com/eyJ0eXBlIjoiZGVmYXVsdCI'
 
+/** Photos and tax forms from before files moved off Firebase, which no longer open. */
+export const isLostFile = (url?: string | null) => Boolean(url?.startsWith('https://firebasestorage.googleapis.com/'))
+
 /** Whether a picture is a real one, not an avatar or the initials that stand in for one. */
 export const isRealPicture = (url?: string | null) =>
-  Boolean(url) && !url!.startsWith('/avatars/') && !url!.startsWith(CLERK_INITIALS)
+  Boolean(url) && !isLostFile(url) && !url!.startsWith('/avatars/') && !url!.startsWith(CLERK_INITIALS)

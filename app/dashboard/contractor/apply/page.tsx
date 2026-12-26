@@ -9,7 +9,8 @@ import { db } from '../../../../firebase'
 import { useUser } from '@clerk/nextjs'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronRight, AlertCircle } from 'lucide-react'
-import { uploadFileToStorage } from '@/lib/firebase/storage'
+import { uploadFile } from '@/lib/files/upload'
+import { MAX_FILE_MB } from '@/lib/files/rules'
 import W9Form from '@/components/forms/w9-form'
 import { getRandomQuestions, type ScreeningQuestion } from '@/lib/screening/questions'
 
@@ -580,19 +581,13 @@ export default function ContractorApplyPage() {
         setW9Error('Only PDF files are accepted for the W-9.')
         return
       }
-      const maxSizeMB = 10
-      if (w9File.size > maxSizeMB * 1024 * 1024) {
-        setW9Error(`File must be ${maxSizeMB}MB or smaller.`)
-        return
-      }
       setIsUploadingW9(true)
-      const path = `w9s/${user?.id}-${Date.now()}.pdf`
-      const url = await uploadFileToStorage(w9File, path)
+      const url = await uploadFile(w9File, 'w9')
       setForm((prev) => ({ ...prev, w9Url: url }))
       setW9File(null)
     } catch (err) {
       console.error('W-9 upload failed:', err)
-      setW9Error('Failed to upload W-9. Please try again.')
+      setW9Error(err instanceof Error ? err.message : 'Failed to upload W-9. Please try again.')
     } finally {
       setIsUploadingW9(false)
     }
@@ -602,12 +597,13 @@ export default function ContractorApplyPage() {
     setW9Error(null)
     try {
       setIsUploadingW9(true)
-      const path = `w9s/${user?.id}-${Date.now()}.pdf`
-      const url = await uploadFileToStorage(file, path)
+      const url = await uploadFile(file, 'w9')
       setForm((prev) => ({ ...prev, w9Url: url }))
     } catch (err) {
       console.error('W-9 generate/upload failed:', err)
       setW9Error('Failed to attach generated W-9. Please try again.')
+      // The form stays open with what was typed, so nothing has to be filled in twice.
+      throw err
     } finally {
       setIsUploadingW9(false)
     }
@@ -1519,7 +1515,7 @@ export default function ContractorApplyPage() {
                           <Button type="button" onClick={handleW9Upload} disabled={!w9File || isUploadingW9} className="h-8 sm:h-10">
                             {isUploadingW9 ? 'Uploading…' : 'Upload selected PDF'}
                           </Button>
-                          <div className="text-[11px] text-muted-foreground">PDF only, up to 10MB</div>
+                          <div className="text-[11px] text-muted-foreground">PDF only, up to {MAX_FILE_MB} MB</div>
                         </div>
                       </CardContent>
                     </Card>

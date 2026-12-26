@@ -2,7 +2,7 @@
 // no secrets, so the real ones are dropped before any request is handled.
 export function register() {
   if (process.env.NEXT_PUBLIC_DEMO !== '1') return
-  for (const name of ['CLERK_SECRET_KEY', 'SMTP_PASS', 'SMTP_USER', 'GOOGLE_APP_PASSWORD', 'CRON_SECRET', 'AUTO_RELEASE_FROM', 'COMPLETION_TOKEN_SECRET']) {
+  for (const name of ['CLERK_SECRET_KEY', 'SMTP_PASS', 'SMTP_USER', 'GOOGLE_APP_PASSWORD', 'CRON_SECRET', 'AUTO_RELEASE_FROM', 'COMPLETION_TOKEN_SECRET', 'BLOB_READ_WRITE_TOKEN']) {
     delete process.env[name]
   }
   process.env.STRIPE_SECRET_KEY = 'sk_test_demo_not_a_key'

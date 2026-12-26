@@ -1066,7 +1066,7 @@ function ContractorProfilePageContent() {
             <div className="w-full max-w-sm mx-auto">
               <PhotoUpload
                 label="Profile Picture"
-                storagePath={`contractor-avatars/${user?.id || 'unknown'}`}
+                kind="sitter"
                 initialUrl={form.profileImage}
                 onUpload={handleAvatarUpload}
                 disabled={saving || isUploadingAvatar}

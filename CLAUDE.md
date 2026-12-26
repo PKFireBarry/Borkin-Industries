@@ -22,7 +22,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Styling**: Tailwind CSS 4 with custom design system
 - **Authentication**: Clerk (user management and authentication)
 - **Database**: Firebase Firestore
-- **Storage**: Firebase Storage
+- **Storage**: Private Vercel Blob store, opened only through `/api/files` (`lib/files/`)
 - **Payments**: Stripe integration
 - **Email**: Nodemailer for notifications
 - **Maps**: Leaflet with react-leaflet

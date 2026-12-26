@@ -1,15 +1,17 @@
 "use client"
 
-import { AVATARS, isRealPicture } from '@/lib/avatars'
+import { AVATARS, isLostFile, isRealPicture } from '@/lib/avatars'
 import { useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { uploadFileToStorage } from "@/lib/firebase/storage"
+import { uploadFile } from "@/lib/files/upload"
+import type { PhotoKind } from "@/lib/files/rules"
 import { Loader2, UploadCloud, Crop, RotateCcw } from "lucide-react"
 import { ImageCropper } from "@/components/ui/image-cropper"
 
 interface PhotoUploadProps {
-  storagePath: string // e.g. `avatars/${userId}.jpg`
+  /** Whose picture this is: a pet owner, a sitter or a pet. */
+  kind: PhotoKind
   onUpload: (url: string) => void
   label?: string
   initialUrl?: string
@@ -28,7 +30,7 @@ interface PhotoUploadProps {
 }
 
 export function PhotoUpload({ 
-  storagePath, 
+  kind, 
   onUpload, 
   label = "Upload Photo", 
   initialUrl, 
@@ -45,7 +47,7 @@ export function PhotoUpload({
   avatars = false,
 }: PhotoUploadProps) {
   const [file, setFile] = useState<File | null>(null)
-  const [preview, setPreview] = useState<string | null>(initialUrl || null)
+  const [preview, setPreview] = useState<string | null>(isLostFile(initialUrl) ? null : initialUrl || null)
   const [isUploading, setIsUploading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showCropper, setShowCropper] = useState(false)
@@ -124,12 +126,12 @@ export function PhotoUpload({
       // Auto-upload the cropped image
       setIsUploading(true)
       setError(null)
-      const url = await uploadFileToStorage(croppedFile, storagePath)
+      const url = await uploadFile(croppedFile, kind)
       setPreview(url)
       onUpload(url)
     } catch (err) {
       console.error('Error processing and uploading cropped image:', err)
-      setError('Failed to process and upload cropped image')
+      setError(err instanceof Error ? err.message : 'The upload failed. Please try again.')
     } finally {
       setIsUploading(false)
     }
@@ -140,11 +142,11 @@ export function PhotoUpload({
     setIsUploading(true)
     setError(null)
     try {
-      const url = await uploadFileToStorage(file, storagePath)
+      const url = await uploadFile(file, kind)
       setPreview(url)
       onUpload(url)
     } catch (err) {
-      setError("Failed to upload photo. Please try again.")
+      setError(err instanceof Error ? err.message : 'The upload failed. Please try again.')
     } finally {
       setIsUploading(false)
     }

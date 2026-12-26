@@ -40,7 +40,7 @@ for (const env of off) {
 
 const { config, policy, fakes } = await configFor({ VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'claude/preview' })
 assert.ok(fakes, 'the demo is on for the preview branch')
-assert.ok(policy.includes("connect-src 'self';"), 'the demo browser can only talk to this site')
+assert.ok(policy.includes("connect-src 'self' blob:;"), 'the demo browser can only talk to this site')
 assert.deepEqual(await config.rewrites(), [], 'no analytics relay in the demo')
 checks += 3
 

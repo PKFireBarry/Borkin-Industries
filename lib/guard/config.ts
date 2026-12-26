@@ -19,6 +19,8 @@ export const API_LIMITS = [
   { prefix: '/api/coupons/validate', limits: [{ windowMs: MINUTE, max: 10 }] },
   { prefix: '/api/notifications/', limits: [{ windowMs: MINUTE, max: 30 }] },
   { prefix: '/api/stripe/', limits: [{ windowMs: MINUTE, max: 60 }] },
+  { prefix: '/api/files/upload', limits: [{ windowMs: MINUTE, max: 20 }] },
+  { prefix: '/api/files/', limits: [{ windowMs: MINUTE, max: 600 }] }, // a list of people loads many photos
   { prefix: '/api/', limits: [{ windowMs: MINUTE, max: 120 }] },
 ]
 

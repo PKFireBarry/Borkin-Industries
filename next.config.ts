@@ -16,7 +16,6 @@ const demoFakes = {
   "firebase/analytics": "./demo/fakes/firebase-analytics.ts",
   "firebase/auth": "./demo/fakes/firebase-auth.ts",
   "firebase/firestore": "./demo/fakes/firestore.ts",
-  "firebase/storage": "./demo/fakes/firebase-storage.ts",
   "firebase-admin/app": "./demo/fakes/firebase-admin-app.ts",
   "firebase-admin/auth": "./demo/fakes/firebase-admin-auth.ts",
   stripe: "./demo/fakes/stripe.ts",
@@ -25,6 +24,8 @@ const demoFakes = {
   nodemailer: "./demo/fakes/nodemailer.ts",
   // Demo email links are on screen, so they are never signed with a real secret.
   "@/lib/auth/completion-tokens": "./demo/fakes/completion-tokens.ts",
+  "@vercel/blob": "./demo/fakes/blob.ts",
+  "@/lib/files/store": "./demo/fakes/file-store.ts",
   "@/lib/payments/auto-release-status": "./demo/fakes/auto-release-status.ts",
   "posthog-js": "./demo/fakes/posthog.ts",
   "@vercel/analytics/next": "./demo/fakes/analytics.tsx",
@@ -38,7 +39,8 @@ const demoPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://cdn.jsdelivr.net https://unpkg.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // blob: is what the photo cropper reads its own picture from; nothing leaves the browser.
+  "connect-src 'self' blob:",
   "frame-src 'self'",
   "frame-ancestors 'self'",
   "object-src 'none'",
@@ -80,6 +82,11 @@ const config: NextConfig = {
       {
         source: "/api/:path*",
         headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
+      {
+        // A photo's address never changes what it shows, so the browser keeps it a while.
+        source: "/api/files/photos/:path*",
+        headers: [{ key: "Cache-Control", value: "private, max-age=86400" }],
       },
     ];
   },
