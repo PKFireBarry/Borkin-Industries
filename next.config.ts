@@ -39,7 +39,8 @@ const demoPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.tile.openstreetmap.org https://cdn.jsdelivr.net https://unpkg.com",
   "font-src 'self' data:",
-  "connect-src 'self'",
+  // blob: is what the photo cropper reads its own picture from; nothing leaves the browser.
+  "connect-src 'self' blob:",
   "frame-src 'self'",
   "frame-ancestors 'self'",
   "object-src 'none'",
