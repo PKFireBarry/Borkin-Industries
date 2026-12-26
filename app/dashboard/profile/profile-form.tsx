@@ -297,7 +297,7 @@ export function ProfileForm({ initialProfile, isEditing, onEditingChange }: Prof
           <div className="rounded-[1.75rem] border border-slate-200 bg-slate-50/80 p-4 sm:p-5">
             <PhotoUpload
               label=""
-              storagePath={`avatars/${user?.id || 'unknown'}`}
+              kind="avatar"
               initialUrl={form.avatar}
               onUpload={handleAvatarUpload}
               disabled={isSaving || isUploadingAvatar}

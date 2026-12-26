@@ -37,7 +37,7 @@ export function ImageFeaturesDemo() {
               <h3 className="font-semibold text-gray-700">Profile Picture Upload</h3>
               <PhotoUpload
                 label="Upload Profile Picture"
-                storagePath="demo/profile-picture"
+                kind="avatar"
                 initialUrl={profileImage ?? undefined}
                 onUpload={setProfileImage}
                 enableCropping={true}
@@ -53,7 +53,7 @@ export function ImageFeaturesDemo() {
               <h3 className="font-semibold text-gray-700">General Image Upload</h3>
               <PhotoUpload
                 label="Upload Any Image"
-                storagePath="demo/general-image"
+                kind="pet"
                 initialUrl={demoImage ?? undefined}
                 onUpload={setDemoImage}
                 enableCropping={true}

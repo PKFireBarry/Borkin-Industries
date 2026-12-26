@@ -19,6 +19,10 @@ import {
   FileText
 } from 'lucide-react'
 import { SCREENING_QUESTIONS } from '@/lib/screening/questions'
+import { isLostFile } from '@/lib/avatars'
+
+/** A W-9 that is there and still opens. */
+const hasW9 = (application: { w9Url?: string }) => Boolean(application.w9Url) && !isLostFile(application.w9Url)
 
 export interface Application {
   id: string;
@@ -356,9 +360,9 @@ export default function AdminApplicationsClient({ applications, onApprove, onRej
                       </Badge>
                       <Badge
                         variant="outline"
-                        className={`${application.w9Url ? 'bg-green-50 text-green-700 border-green-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}
+                        className={`${hasW9(application) ? 'bg-green-50 text-green-700 border-green-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}
                       >
-                        {application.w9Url ? 'W-9 on file' : 'W-9 missing'}
+                        {hasW9(application) ? 'W-9 on file' : 'W-9 missing'}
                       </Badge>
                       <Badge className={getScoreColor(application.screeningScore)}>
                         {application.screeningScore == null ? 'Not graded yet' : `Screening: ${application.screeningScore}`}
@@ -478,7 +482,9 @@ export default function AdminApplicationsClient({ applications, onApprove, onRej
                     <h3 className="font-semibold text-gray-900">W-9</h3>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-4">
-                    {application.w9Url ? (
+                    {isLostFile(application.w9Url) ? (
+                      <div className="text-amber-600">This W-9 was saved in the old file storage and no longer opens. Ask the sitter to send it again.</div>
+                    ) : application.w9Url ? (
                       <a
                         href={String(application.w9Url)}
                         target="_blank"

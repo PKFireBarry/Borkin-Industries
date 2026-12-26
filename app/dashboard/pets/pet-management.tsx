@@ -218,7 +218,7 @@ function PetFormModal({
             <div className="rounded-[1.5rem] border border-white/80 bg-white/70 p-3.5">
               <PhotoUpload
                 label="Upload Photo"
-                storagePath={`pets/${userId || 'unknown'}-${value.name || 'pet'}`}
+                kind="pet"
                 initialUrl={value.photoUrl}
                 onUpload={(url) => onChange('photoUrl', url)}
                 disabled={submitting}
